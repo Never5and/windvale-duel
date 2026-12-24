@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.webp binary
+*.mp3 binary
+*.jpg binary
+*.mp4 binary
+docs/index.html -text linguist-generated=true
+vendor/** -text linguist-vendored=true
+HOW_TO_PLAY.txt -text
