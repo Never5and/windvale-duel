@@ -45,6 +45,6 @@ node test/regression.cjs
 - 打开 `release/game.html` 可以同屏对战。运行 `node release/server.cjs` 可开启局域网房间。只在本机测试时加 `--local`。
 - `node build/build.cjs --pages` 同时更新 `docs/index.html`。GitHub Pages 使用 `main` 分支的 `/docs` 目录。
 - `game/` 包含战斗逻辑、渲染、交互和房间服务。`build/assets/` 包含游戏使用的全部图像和音频。美术使用 imagegen 生成，音乐及音效使用 Sound 生成。
-- `test/` 包含规则、平衡和浏览器测试。浏览器测试另需 Chrome 和 playwright-core，可通过 `CHROME` 和 `PW_PATH` 指定路径。运行 `node test/local.cjs` 测同屏操作，`node test/lan.cjs` 测双屏同步、重连和再战。
+- `test/` 包含规则、平衡和浏览器测试。浏览器测试另需 Chrome 和 playwright-core，可通过 `CHROME` 和 `PW_PATH` 指定路径。运行 `node test/deck.cjs` 逐帧检查选牌时的窗口和卡位，`node test/local.cjs` 测同屏操作，`node test/lan.cjs` 测双屏同步、重连和再战。
 - 局域网服务使用 [ws](vendor/ws/LICENSE)。Windows 便携版内含 Node.js 运行环境及相应许可文件。
 

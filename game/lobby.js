@@ -76,42 +76,72 @@ function closeDeck(s,commit){
 }
 function drawDeck(s){
  const edit=decksOpen[s];if(!edit)return;
- const {list,focus,selected:sel}=edit,id=list[focus],c=C[id],color=s?'red':'blue';
  let pane=$('#deck'+s);
- if(!pane){pane=document.createElement('div');pane.id='deck'+s;pane.dataset.s=s;$('#editors').append(pane)}
- pane.className='deckEditor '+color;
- const avg=(list.slice(0,8).reduce((n,id)=>n+C[id].cost,0)/8).toFixed(1);
+ if(!pane){
+  pane=document.createElement('div');pane.id='deck'+s;pane.dataset.s=s;
+  pane.className='deckEditor '+(s?'red':'blue');
+  // Mount the animated window once. Updating cards must not replay its entrance.
+  pane.innerHTML='<div class="deckWindow"></div>';
+  $('#editors').append(pane);
+ }
+ const win=pane.firstElementChild;
+ if(!edit.tab&&win.querySelector('.pool')){updateCards(win,edit);return}
+ if(edit.tab&&win.querySelector('.commanders')){updateLeader(win,edit.cap);return}
  const commander=V.leader(edit.cap);
  const head=`<div class="deckTop">${tool('deckCancel','取消修改','cross')}<h3>${mode==='ai'&&s?'陪练':TITLE[s]}${edit.tab?'统领':'卡组'}</h3>
   <button class="pilotPick" data-do="leaderTab">${edit.tab?ic('deck'):'<div class="badge">'+face(commander.id)+'</div>'}<span>${edit.tab?'返回卡组':'选统领'}</span>${ic('chevron')}</button>${btn('deckSave','保存','tick','gold')}</div>`;
  if(edit.tab){
-  pane.innerHTML=`<div class="deckWindow">${head}
+  win.innerHTML=`${head}
    <div class="commanderIntro">统领技不占用手牌。消耗 18 点能量后，点统领头像，再选一路发动。</div>
-   <div class="commanders">${CAPTAINS.map((h,i)=>`<button class="pilot ${edit.cap===i?'active':''}" data-do="pickLeader" data-i="${i}" aria-label="${h.name}"><i class="pilotArt">${face(h.id)}</i><span><strong>${h.name}<em style="color:${h.tone}">${ic(h.symbol)}${h.skill}</em></strong><small>${h.info}</small></span>${edit.cap===i?ic('tick'):''}</button>`).join('')}</div>
-  </div>`;return;
+   <div class="commanders">${CAPTAINS.map((h,i)=>`<button class="pilot" data-do="pickLeader" data-i="${i}" aria-label="${h.name}"><i class="pilotArt">${face(h.id)}</i><span><strong>${h.name}<em style="color:${h.tone}">${ic(h.symbol)}${h.skill}</em></strong><small>${h.info}</small></span>${ic('tick')}</button>`).join('')}</div>`;
+  updateLeader(win,edit.cap);return;
  }
- const group=(start,num)=>list.slice(start,start+num).map((cid,j)=>{
-  const i=start+j,action=(sel>=0&&sel!==i&&!(sel>=8&&i>=8));
-  return `<button data-do="swap" data-i="${i}" aria-label="${C[cid].name}" class="slot ${sel===i?'chosen':(action?'swappable':'')}">${cardFace(cid)}${i<4?'<small>'+ (i+1)+'</small>':''}</button>`;
- }).join('');
+ const group=start=>edit.list.slice(start,start+8).map((_,j)=>
+  `<button data-do="swap" data-i="${start+j}" class="slot"></button>`
+ ).join('');
+ win.innerHTML=`${head}
+  <div class="preset">${PRESETS.map(([n],i)=>btn('preset',n,'','chip',`data-i="${i}"`)).join('')}</div>
+  <div class="deckBody">
+   <div class="pool"><div class="lineLabel"></div>
+    <div class="slots">${group(0)}</div>
+    <div class="lineLabel">备选卡牌</div>
+    <div class="slots">${group(8)}</div>
+   </div>
+   <div class="cardDetail"></div>
+  </div>
+  <div class="deckHint"></div>`;
+ updateCards(win,edit);
+}
+function updateLeader(win,cap){
+ win.querySelectorAll('.pilot').forEach((el,i)=>{
+  el.classList.toggle('active',i===cap);
+  el.setAttribute('aria-pressed',i===cap);
+ });
+}
+function updateCards(win,{list,focus,selected:sel}){
+ const id=list[focus],c=C[id],deck=list.slice(0,8);
+ const avg=(deck.reduce((n,k)=>n+C[k].cost,0)/8).toFixed(1);
+ win.querySelector('.lineLabel').textContent='首行起手　·　平均消耗 '+avg;
+ win.querySelectorAll('.chip').forEach((el,i)=>el.classList.toggle('on',PRESETS[i][1].every((k,j)=>deck[j]===k)));
+ win.querySelectorAll('.slot').forEach((el,i)=>{
+  const cid=list[i];
+  if(el.dataset.card!==String(cid)){
+   el.dataset.card=cid;
+   el.setAttribute('aria-label',C[cid].name);
+   el.innerHTML=cardFace(cid)+(i<4?'<small>'+(i+1)+'</small>':'');
+  }
+  el.classList.toggle('chosen',i===sel);
+  el.classList.toggle('swappable',sel>=0&&sel!==i&&(sel<8||i<8));
+  el.setAttribute('aria-pressed',i===sel);
+ });
+ win.querySelector('.deckHint').textContent=sel<0?'点两张牌互换位置，可调整起手顺序':'已选「'+C[list[sel]].name+'」· '+(sel>=8?'点上方出战牌替换':'再点一张牌交换')+'　再点原牌取消';
+ const detail=win.querySelector('.cardDetail');
+ if(detail.dataset.card===String(id))return;
+ detail.dataset.card=id;
  const stats=c.spell?`<div><b>范围</b> ${c.area}</div><div><b>落地</b> ${c.deploy} 秒</div>`:
  `<div><b>生命</b> ${c.hp}${c.num>1?' × '+c.num:''}</div><div><b>攻击</b> ${c.dmg} / ${c.gap}秒</div><div><b>目标</b> ${c.siege?'建筑':c.sky?'空中、地面':'地面'}</div>`;
- pane.innerHTML=`<div class="deckWindow">
-  ${head}
-  <div class="preset">${PRESETS.map(([n,d],i)=>btn('preset',n,'','chip '+(d.join()===list.slice(0,8).join()?'on':''),`data-i="${i}"`)).join('')}</div>
-  <div class="deckBody">
-   <div class="pool"><div class="lineLabel">首行起手　·　平均消耗 ${avg}</div>
-    <div class="slots">${group(0,8)}</div>
-    <div class="lineLabel">备选卡牌</div>
-    <div class="slots">${group(8,8)}</div>
-   </div>
-   <div class="cardDetail">
-    <div class="sample">${cardFace(id)}</div>
-    <div class="detailText"><strong>${c.role}</strong><div class="stats">${stats}</div><p>${c.info}</p></div>
-   </div>
-  </div>
-  <div class="deckHint">${sel<0?'点两张牌互换位置，可调整起手顺序':'已选「'+C[list[sel]].name+'」· '+(sel>=8?'点上方出战牌替换':'再点一张牌交换')+'　再点原牌取消'}</div>
- </div>`;
+ detail.innerHTML=`<div class="sample">${cardFace(id)}</div>
+  <div class="detailText"><strong>${c.role}</strong><div class="stats">${stats}</div><p>${c.info}</p></div>`;
 }
 function pickSlot(s,i){
  const ed=decksOpen[s];if(!ed)return;

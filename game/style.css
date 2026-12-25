@@ -124,13 +124,14 @@ h1,h2,h3,p{margin:0}em,i{font-style:normal}h2,h3{letter-spacing:.03em}small{font
 .slots{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:.78em .7em}
 .slot{display:block;margin:0;font-size:.9em}
 .slot .card{border-radius:.48em;border-width:.12em}.slot small{position:absolute;right:0;top:0;background:#071831d1;line-height:1.6em;min-width:1.55em;font-size:.81em;border-radius:0 .44em 0 .36em}
-.slot.chosen{transform:translateY(-.12em) scale(1.055)}.slot.chosen .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
+.deckWindow button:not(:disabled):active{transform:none}
+.slot.chosen .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
 .slot.swappable .card{border-color:#84e0ff}
 .slot .gem{font-size:.89em}.slot .cardlabel{font-size:.86em}
 .cardDetail{flex:1;padding:.94em .7em;background:#08183285;border-radius:.75em;display:flex;flex-direction:column;align-items:stretch;border:1px solid #5778a277;gap:.88em;justify-content:center;min-width:0}
 .sample{display:flex;align-items:center;justify-content:center;width:100%;height:40%;min-height:0}
 .sample .card{aspect-ratio:.87;width:auto;max-width:100%;font-size:1.16em}
-.detailText{font-weight:600;line-height:1.45;font-size:.9em}
+.detailText{height:45%;flex:none;font-weight:600;line-height:1.45;font-size:.9em}
 .detailText strong{display:block;font-size:1.2em;color:#ffda7b;text-align:center;margin:0 0 .57em}
 .detailText p{font-size:.98em;color:#d7e9ff}.stats{margin-bottom:.6em;font-size:.98em}
 .stats>div{display:flex;justify-content:space-between;gap:.1em;white-space:nowrap;line-height:1.65}
@@ -297,6 +298,7 @@ button:disabled{opacity:.68}
 .pilot em{font-size:.83em;display:flex;align-items:center;gap:.32em}
 .pilot small{font-weight:600;line-height:1.45;display:block;color:#d7e9ff;margin-top:.25em;font-size:.89em}
 .pilot>svg{color:#ffe093}
+.pilot:not(.active)>svg{visibility:hidden}
 .ultra .mult{top:20%;left:calc(100% + 6.9em);transform:none}
 .ultra .topHud.red .mult{right:calc(100% + 6.9em);left:auto}
 @media(max-height:450px){.resultpanel .flat{min-height:26px}}
