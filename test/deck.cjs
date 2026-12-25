@@ -32,15 +32,35 @@ async function check(browser,width,height){
   });
   for(const s of [0,1]){
    const pane='#deck'+s+' ',slot=i=>pane+'.slot[data-i="'+i+'"]';
-   for(let i=0;i<16;i++){
+   const cards=()=>p.locator(pane+'.slot .cardlabel').allTextContents(),original=await cards();
+   const control=op=>pane+'[data-do="'+op+'"]',hit=op=>tap(control(op));
+   for(const i of [0,8,1,9,2,10,3,11,4,12,5,13,6,14,7,15,15,0,1,2,3]){
     await tap(slot(i));
     const label=await p.locator(slot(i)).getAttribute('aria-label');
     assert.equal(await p.locator(pane+'.cardDetail .cardlabel').textContent(),label);
     assert.equal(await p.locator(slot(i)).getAttribute('aria-pressed'),'true');
-    await tap(slot(i));assert.equal(await p.locator(pane+'.chosen').count(),0);
+    assert.equal(await p.locator(pane+'.chosen').count(),1);
+    assert.deepEqual(await cards(),original,'Inspection must never edit the deck');
    }
-   await tap(slot(8));await tap(slot(0));
-   assert.equal(await p.locator(slot(0)).getAttribute('aria-label'),'赤锤');
+   await tap(slot(8));await hit('replaceStart');
+   assert.equal(await p.locator(control('replaceConfirm')).isDisabled(),true);
+   assert.equal(await p.locator(control('deckSave')).isDisabled(),true);
+   await tap(slot(9));assert.equal(await p.locator(control('replaceConfirm')).isDisabled(),true);
+   await tap(slot(0));await tap(slot(1));assert.deepEqual(await cards(),original);
+   await hit('replaceCancel');assert.deepEqual(await cards(),original);
+   await tap(slot(8));await hit('replaceStart');await tap(slot(0));
+   assert.deepEqual(await cards(),original);
+   await hit('replaceConfirm');assert.equal((await cards())[0],'赤锤');
+   assert.equal((await cards())[8],'银牙');
+   await hit('deckUndo');assert.deepEqual(await cards(),original);
+   await tap(slot(0));await hit('replaceStart');await tap(slot(2));
+   assert.equal((await p.locator(control('replaceConfirm')).innerText()).trim(),'确认换位');
+   await hit('replaceConfirm');assert.equal((await cards())[0],'铁角犀');
+   await hit('deckUndo');assert.deepEqual(await cards(),original);
+   await tap(slot(0));await hit('replaceStart');await tap(slot(11));
+   await p.keyboard.press('Escape');assert.deepEqual(await cards(),original);
+   assert.equal(await p.locator(control('replaceStart')).isVisible(),true);
+   assert.equal(await p.evaluate(i=>localStorage.getItem('windvale-1-deck'+i),s),null);
    await tap(pane+'.chip[data-i="1"]');await tap(pane+'[data-do=leaderTab]');
    await tap(pane+'.pilot[data-i="2"]');await tap(pane+'[data-do=leaderTab]');
    assert.equal(await p.locator(pane+'.chip.on').getAttribute('data-i'),'1');

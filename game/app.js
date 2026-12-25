@@ -47,9 +47,16 @@ function action(el,hitSide){
   case 'deck':openDeck(s);return;
   case 'deckCancel':closeDeck(s,false);return;
   case 'deckSave':closeDeck(s,true);return;
-  case 'swap':pickSlot(s,i);return;
+  case 'inspectCard':pickSlot(s,i);return;
+  case 'replaceStart':stageExchange(s,true);return;
+  case 'replaceCancel':stageExchange(s,false);return;
+  case 'replaceConfirm':{
+   const ed=decksOpen[s];if(ed)exchangeCards(s,ed.source,ed.focus);
+   return;
+  }
+  case 'deckUndo':undoExchange(s);return;
   case 'preset':preset(s,i);return;
-  case 'leaderTab':if(decksOpen[s]){decksOpen[s].tab=!decksOpen[s].tab;drawDeck(s)}return;
+  case 'leaderTab':if(decksOpen[s]){decksOpen[s].source=-1;decksOpen[s].tab=!decksOpen[s].tab;drawDeck(s)}return;
   case 'pickLeader':if(decksOpen[s]){decksOpen[s].cap=i;drawDeck(s);sound.play('wind',.48)}return;
   case 'sound':setPref('silent',!prefs.silent);
    if(!prefs.silent&&!prefs.sound&&!prefs.music){prefs.sound=true;persist()}

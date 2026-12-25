@@ -113,6 +113,8 @@ const ICONS={
  deck:'<rect x="9" y="3" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="m6 5-4 1 3 15h3m7-13-3 4 3 3 3-3z"/>',
  tick:'<path d="M3 12.5 9 18 21 5"/>',
  again:'<path d="M4 10a8.5 8.5 0 1 1 .7 6M4 4v6h6"/>',
+ exchange:'<path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/>',
+ undo:'<path d="M9 4 3 10l6 6M4 10h10a6 6 0 0 1 0 12h-3"/>',
  person:'<circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/>',
  duo:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0zM15 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 5 6h-3"/>',
  bot:'<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3M8 12v2m8-2v2M1 12v3m22-3v3"/>',

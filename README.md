@@ -19,6 +19,14 @@
 
 在车内仅限车辆停稳、处于驻车状态且系统允许娱乐时使用。游戏不会读取车辆状态。连屏布局需要浏览器能跨屏显示，双屏模式需要两个浏览器同时保持前台。不同车机的支持情况可能有差异。
 
+## 编辑卡组
+
+单击任意卡牌只查看详情。首行 4 张是起手牌，上方 8 张出战，下方 8 张备选。
+
+- **拖动换牌**　把备选牌拖到要换下的出战牌上松手。两张出战牌之间可以拖动换位。松在空白处取消。
+- **点按换牌**　点一张牌，再点「替换」。选好目标后可改选，核对两张牌的名称，再点「确认替换」或「确认换位」。
+- **撤销与保存**　「撤销」可还原上一次换牌或换位。「保存」只保存自己这侧的卡组。关闭窗口会放弃未保存的修改。
+
 ## 玩法与按键
 
 拖牌到己方半场松手，或先点牌再点落点。法术在自己一侧的全场地图上选目标。累计消耗 18 点能量后，点统领头像并选一路发动技能。
@@ -45,6 +53,6 @@ node test/regression.cjs
 - 打开 `release/game.html` 可以同屏对战。运行 `node release/server.cjs` 可开启局域网房间。只在本机测试时加 `--local`。
 - `node build/build.cjs --pages` 同时更新 `docs/index.html`。GitHub Pages 使用 `main` 分支的 `/docs` 目录。
 - `game/` 包含战斗逻辑、渲染、交互和房间服务。`build/assets/` 包含游戏使用的全部图像和音频。美术使用 imagegen 生成，音乐及音效使用 Sound 生成。
-- `test/` 包含规则、平衡和浏览器测试。浏览器测试另需 Chrome 和 playwright-core，可通过 `CHROME` 和 `PW_PATH` 指定路径。运行 `node test/deck.cjs` 逐帧检查选牌时的窗口和卡位，`node test/local.cjs` 测同屏操作，`node test/lan.cjs` 测双屏同步、重连和再战。
+- `test/` 包含规则、平衡和浏览器测试。浏览器测试另需 Chrome 和 playwright-core，可通过 `CHROME` 和 `PW_PATH` 指定路径。运行 `node test/deck.cjs` 检查选牌与确认流程，`node test/deck-drag.cjs` 检查双指换牌和撤销，`node test/local.cjs` 测同屏操作，`node test/lan.cjs` 测双屏同步、重连和再战。
 - 局域网服务使用 [ws](vendor/ws/LICENSE)。Windows 便携版内含 Node.js 运行环境及相应许可文件。
 

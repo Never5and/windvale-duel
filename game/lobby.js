@@ -64,12 +64,12 @@ function openDeck(s){
  if(phase!=='menu'||ready[s])return;
  if(seat>=0&&seat!==s)return;
  const d=decks[s].slice(),spare=C.slice(0,16).map(c=>c.id).filter(id=>!d.includes(id));
- decksOpen[s]={cap:caps[s],tab:false,list:[...d,...spare],selected:-1,focus:0};
+ decksOpen[s]={cap:caps[s],tab:false,list:[...d,...spare],focus:0,source:-1,undo:null,note:''};
  drawDeck(s);lobby.classList.add('editing');
 }
 function closeDeck(s,commit){
  const item=decksOpen[s];
- if(!item)return;
+ if(!item||(commit&&item.source>=0))return;
  if(commit){decks[s]=item.list.slice(0,8);save('deck'+s,decks[s]);caps[s]=item.cap;save('captain'+s,item.cap)}
  decksOpen[s]=null;const pane=$('#deck'+s);if(pane)pane.remove();
  menu();
@@ -97,7 +97,7 @@ function drawDeck(s){
   updateLeader(win,edit.cap);return;
  }
  const group=start=>edit.list.slice(start,start+8).map((_,j)=>
-  `<button data-do="swap" data-i="${start+j}" class="slot"></button>`
+  `<button data-do="inspectCard" data-i="${start+j}" class="slot"></button>`
  ).join('');
  win.innerHTML=`${head}
   <div class="preset">${PRESETS.map(([n],i)=>btn('preset',n,'','chip',`data-i="${i}"`)).join('')}</div>
@@ -109,7 +109,13 @@ function drawDeck(s){
    </div>
    <div class="cardDetail"></div>
   </div>
-  <div class="deckHint"></div>`;
+  <div class="deckActions">
+   <div class="deckHint" role="status" aria-live="polite"></div>
+   ${btn('deckUndo','撤销','undo')}
+   ${btn('replaceCancel','取消','cross')}
+   ${btn('replaceStart','替换','exchange','plate exchangeBtn')}
+   ${btn('replaceConfirm','确认替换','tick','gold exchangeBtn')}
+  </div>`;
  updateCards(win,edit);
 }
 function updateLeader(win,cap){
@@ -118,8 +124,18 @@ function updateLeader(win,cap){
   el.setAttribute('aria-pressed',i===cap);
  });
 }
-function updateCards(win,{list,focus,selected:sel}){
- const id=list[focus],c=C[id],deck=list.slice(0,8);
+function canExchange(a,b){
+ return a>=0&&a<16&&b>=0&&b<16&&a!==b&&(a<8||b<8);
+}
+function exchangeLabel(list,a,b){
+ const name=i=>C[list[i]].name;
+ if(a<8&&b<8)return name(a)+' ↔ '+name(b);
+ return name(a>=8?a:b)+' 替换 '+name(a<8?a:b);
+}
+function updateCards(win,edit){
+ const {list,focus,source,undo,note}=edit;
+ const armed=source>=0,valid=canExchange(source,focus),reorder=valid&&focus<8&&source<8;
+ const deck=list.slice(0,8);
  const avg=(deck.reduce((n,k)=>n+C[k].cost,0)/8).toFixed(1);
  win.querySelector('.lineLabel').textContent='首行起手　·　平均消耗 '+avg;
  win.querySelectorAll('.chip').forEach((el,i)=>el.classList.toggle('on',PRESETS[i][1].every((k,j)=>deck[j]===k)));
@@ -130,12 +146,26 @@ function updateCards(win,{list,focus,selected:sel}){
    el.setAttribute('aria-label',C[cid].name);
    el.innerHTML=cardFace(cid)+(i<4?'<small>'+(i+1)+'</small>':'');
   }
-  el.classList.toggle('chosen',i===sel);
-  el.classList.toggle('swappable',sel>=0&&sel!==i&&(sel<8||i<8));
-  el.setAttribute('aria-pressed',i===sel);
+  el.classList.toggle('chosen',i===focus);
+  el.classList.toggle('origin',i===source);
+  el.classList.toggle('swappable',armed&&canExchange(source,i));
+  el.setAttribute('aria-pressed',i===focus);
  });
- win.querySelector('.deckHint').textContent=sel<0?'点两张牌互换位置，可调整起手顺序':'已选「'+C[list[sel]].name+'」· '+(sel>=8?'点上方出战牌替换':'再点一张牌交换')+'　再点原牌取消';
- const detail=win.querySelector('.cardDetail');
+ const button=op=>win.querySelector('[data-do="'+op+'"]');
+ win.classList.toggle('replacing',armed);
+ button('deckSave').disabled=armed;
+ button('deckUndo').hidden=armed||!undo;
+ button('replaceStart').hidden=armed;
+ button('replaceCancel').hidden=!armed;
+ const confirm=button('replaceConfirm');
+ confirm.hidden=!armed;confirm.disabled=!valid;
+ confirm.querySelector('span').textContent=reorder?'确认换位':'确认替换';
+ win.querySelector('.deckHint').textContent=!armed?(note||'点牌查看详情，拖到另一张牌上交换'):
+  valid?exchangeLabel(list,source,focus):source>=8?'请选择要换下的出战牌':'选备选牌替换，选出战牌换位';
+ updateCardDetail(win,list[focus]);
+}
+function updateCardDetail(win,id){
+ const detail=win.querySelector('.cardDetail'),c=C[id];
  if(detail.dataset.card===String(id))return;
  detail.dataset.card=id;
  const stats=c.spell?`<div><b>范围</b> ${c.area}</div><div><b>落地</b> ${c.deploy} 秒</div>`:
@@ -145,19 +175,33 @@ function updateCards(win,{list,focus,selected:sel}){
 }
 function pickSlot(s,i){
  const ed=decksOpen[s];if(!ed)return;
- const old=ed.selected;
- ed.focus=i;
- if(old===i)ed.selected=-1;
- else if(old===-1||(old>=8&&i>=8))ed.selected=i;
- else{
-  const tmp=ed.list[i];ed.list[i]=ed.list[old];ed.list[old]=tmp;ed.selected=-1;ed.focus=old;
-  sound.play('play',.76);
- }
+ // Viewing cards never changes the deck, even when previewing a replacement.
+ ed.focus=i;ed.note='';
+ if(ed.source>=8&&i>=8)ed.source=i;
  drawDeck(s);
+}
+function stageExchange(s,on){
+ const ed=decksOpen[s];if(!ed||ed.tab)return;
+ if(!on&&ed.source>=0)ed.focus=ed.source;
+ ed.source=on?ed.focus:-1;ed.note='';drawDeck(s);
+}
+function exchangeCards(s,a,b){
+ const ed=decksOpen[s];if(!ed||ed.tab||!canExchange(a,b))return;
+ ed.undo={a,b,focus:ed.focus};
+ ed.note=a<8&&b<8?'已换位 · '+exchangeLabel(ed.list,a,b):'已用'+exchangeLabel(ed.list,a,b);
+ [ed.list[a],ed.list[b]]=[ed.list[b],ed.list[a]];
+ ed.source=-1;ed.focus=b<8?b:a;
+ sound.play('play',.76);drawDeck(s);
+}
+function undoExchange(s){
+ const ed=decksOpen[s];if(!ed?.undo||ed.source>=0)return;
+ const {a,b,focus}=ed.undo;
+ [ed.list[a],ed.list[b]]=[ed.list[b],ed.list[a]];
+ ed.focus=focus;ed.undo=null;ed.note='已撤销上一次换牌';drawDeck(s);
 }
 function preset(s,i){
  const ed=decksOpen[s];if(!ed)return;
  const deck=PRESETS[i][1];ed.list=deck.concat(ed.list.filter(id=>!deck.includes(id)));
- ed.selected=-1;ed.focus=0;drawDeck(s);
+ ed.source=-1;ed.focus=0;ed.undo=null;ed.note='';drawDeck(s);
 }
 

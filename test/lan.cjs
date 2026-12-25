@@ -33,6 +33,16 @@ const has=(p,s)=>p.waitForSelector(s,{timeout:8000});
   await both(p=>has(p,'.station [data-do=ready]'));
   await shot(left,'leftMenu');await shot(right,'rightMenu');
   assert.deepEqual(rooms[0].online,[true,true]);
+  await both(async(p,s)=>{
+   const pane='#deck'+s+' ',slot=i=>pane+'.slot[data-i="'+i+'"]';
+   const op=name=>click(p,pane+'[data-do="'+name+'"]');
+   await click(p,'.deckbutton');
+   await click(p,slot(0));await click(p,slot(8));
+   assert.equal(await p.locator(slot(0)).getAttribute('aria-label'),'银牙');
+   await op('replaceStart');await click(p,slot(0));await op('replaceConfirm');
+   assert.equal(await p.locator(slot(0)).getAttribute('aria-label'),'赤锤');
+   await op('deckUndo');await op('deckSave');
+  });
   await both(p=>click(p,'[data-do=ready]'));
   await both(p=>has(p,'.hand'));
   await wait(3500);

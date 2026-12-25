@@ -135,8 +135,16 @@ h1,h2,h3,p{margin:0}em,i{font-style:normal}h2,h3{letter-spacing:.03em}small{font
 .slot{display:block;margin:0;font-size:.9em}
 .slot .card{border-radius:.48em;border-width:.12em}.slot small{position:absolute;right:0;top:0;background:#071831d1;line-height:1.6em;min-width:1.55em;font-size:.81em;border-radius:0 .44em 0 .36em}
 .deckWindow button:not(:disabled):active{transform:none}
-.slot.chosen .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
-.slot.swappable .card{border-color:#84e0ff}
+.deckWindow:not(.replacing) .slot{cursor:grab}
+.slot.swappable .card,.slot.dropOption .card{border-color:#84e0ff;box-shadow:0 0 0 .08em #4aadff,0 .14em .23em #041126}
+.deckWindow:not(.dragging) .slot.chosen .card,.slot.origin .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
+.slot.origin:after,.replacing .slot.chosen:not(.origin):after,.slot.dropHere:after{position:absolute;content:'已选';left:50%;top:45%;transform:translate(-50%,-50%);border-radius:1em;padding:.25em .52em;line-height:1.15;background:#ffdb73;color:#513208;box-shadow:0 .13em .25em #04112688;font-size:.87em;pointer-events:none}
+.deckWindow.replacing .slot.chosen:not(.origin) .card,.slot.dropHere .card{border-color:#b3ffeb;box-shadow:0 0 0 .14em #48f6c6,0 0 .73em #3de7c498}
+.replacing .slot.chosen:not(.origin):after,.slot.dropHere:after{content:'目标';background:#67f9d2;color:#033e35}
+.slot.dropHere:after{content:'松手'}
+.slot.lifted .card{opacity:.42}
+.deckGhost{position:absolute;left:0;top:0;pointer-events:none;z-index:5;filter:drop-shadow(0 .46em .36em #030b1da6);will-change:transform}
+.deckGhost .card{border-color:#ffea8c;box-shadow:0 0 0 .1em #ffa431}
 .slot .gem{font-size:.89em}.slot .cardlabel{font-size:.86em}
 .cardDetail{flex:1;padding:.94em .7em;background:#08183285;border-radius:.75em;display:flex;flex-direction:column;align-items:stretch;border:1px solid #5778a277;gap:.88em;justify-content:center;min-width:0}
 .sample{display:flex;align-items:center;justify-content:center;width:100%;height:40%;min-height:0}
@@ -146,7 +154,16 @@ h1,h2,h3,p{margin:0}em,i{font-style:normal}h2,h3{letter-spacing:.03em}small{font
 .detailText p{font-size:.98em;color:#d7e9ff}.stats{margin-bottom:.6em;font-size:.98em}
 .stats>div{display:flex;justify-content:space-between;gap:.1em;white-space:nowrap;line-height:1.65}
 .stats b{color:#9fbad7}
-.deckHint{padding-top:.33em;text-align:center;font-size:.87em;color:#ffe8a7}
+.deckActions{display:flex;align-items:center;flex:none;height:2.52em;gap:.52em}
+.deckHint{flex:1;font-size:.88em;line-height:1.3;color:#ffe8a7;font-weight:700}
+.deckActions button{height:2.48em;font-size:.95em;flex:none;padding:0 .72em}
+.deckActions .exchangeBtn{min-width:8.1em}
+.deckActions .plate.exchangeBtn{background:linear-gradient(#55cbff,#278bef 48%,#1368cc 51%,#237ee4);border-color:#06265e;box-shadow:0 .17em 0 #093a80,0 .24em 0 #06142c,inset 0 .1em #c5f4ffb8}
+.deckActions .plate.exchangeBtn svg{color:#fff}
+.deckActions .exchangeBtn:disabled{background:#364b68;color:#b8cbe1;border-color:#071b35;box-shadow:0 .14em #06152f;text-shadow:none;opacity:1}
+.deckWindow.replacing .deckHint{color:#afffed}
+.deckWindow.dragging .deckHint{color:#a0fada}
+.deckWindow.dragging{cursor:grabbing}
 #dialog,#curtain{z-index:20;display:flex;align-items:center;justify-content:center;gap:4vw;background:radial-gradient(ellipse,#091d3e74,#04112ad4)}
 #dialog{background-color:#09152b52;z-index:22}
 .panel{font-size:min(calc(var(--h)*2.75),calc(var(--w)*1.64));max-width:94%;max-height:94%;width:32em;padding:1.31em 1.66em 1.55em;display:flex;flex-direction:column;gap:1em;align-items:stretch;overflow:hidden}
@@ -927,6 +944,8 @@ const ICONS={
  deck:'<rect x="9" y="3" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="m6 5-4 1 3 15h3m7-13-3 4 3 3 3-3z"/>',
  tick:'<path d="M3 12.5 9 18 21 5"/>',
  again:'<path d="M4 10a8.5 8.5 0 1 1 .7 6M4 4v6h6"/>',
+ exchange:'<path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/>',
+ undo:'<path d="M9 4 3 10l6 6M4 10h10a6 6 0 0 1 0 12h-3"/>',
  person:'<circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/>',
  duo:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0zM15 5a3 3 0 0 1 0 6m2 3a6 6 0 0 1 5 6h-3"/>',
  bot:'<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3M8 12v2m8-2v2M1 12v3m22-3v3"/>',
@@ -1074,12 +1093,12 @@ function openDeck(s){
  if(phase!=='menu'||ready[s])return;
  if(seat>=0&&seat!==s)return;
  const d=decks[s].slice(),spare=C.slice(0,16).map(c=>c.id).filter(id=>!d.includes(id));
- decksOpen[s]={cap:caps[s],tab:false,list:[...d,...spare],selected:-1,focus:0};
+ decksOpen[s]={cap:caps[s],tab:false,list:[...d,...spare],focus:0,source:-1,undo:null,note:''};
  drawDeck(s);lobby.classList.add('editing');
 }
 function closeDeck(s,commit){
  const item=decksOpen[s];
- if(!item)return;
+ if(!item||(commit&&item.source>=0))return;
  if(commit){decks[s]=item.list.slice(0,8);save('deck'+s,decks[s]);caps[s]=item.cap;save('captain'+s,item.cap)}
  decksOpen[s]=null;const pane=$('#deck'+s);if(pane)pane.remove();
  menu();
@@ -1107,7 +1126,7 @@ function drawDeck(s){
   updateLeader(win,edit.cap);return;
  }
  const group=start=>edit.list.slice(start,start+8).map((_,j)=>
-  `<button data-do="swap" data-i="${start+j}" class="slot"></button>`
+  `<button data-do="inspectCard" data-i="${start+j}" class="slot"></button>`
  ).join('');
  win.innerHTML=`${head}
   <div class="preset">${PRESETS.map(([n],i)=>btn('preset',n,'','chip',`data-i="${i}"`)).join('')}</div>
@@ -1119,7 +1138,13 @@ function drawDeck(s){
    </div>
    <div class="cardDetail"></div>
   </div>
-  <div class="deckHint"></div>`;
+  <div class="deckActions">
+   <div class="deckHint" role="status" aria-live="polite"></div>
+   ${btn('deckUndo','撤销','undo')}
+   ${btn('replaceCancel','取消','cross')}
+   ${btn('replaceStart','替换','exchange','plate exchangeBtn')}
+   ${btn('replaceConfirm','确认替换','tick','gold exchangeBtn')}
+  </div>`;
  updateCards(win,edit);
 }
 function updateLeader(win,cap){
@@ -1128,8 +1153,18 @@ function updateLeader(win,cap){
   el.setAttribute('aria-pressed',i===cap);
  });
 }
-function updateCards(win,{list,focus,selected:sel}){
- const id=list[focus],c=C[id],deck=list.slice(0,8);
+function canExchange(a,b){
+ return a>=0&&a<16&&b>=0&&b<16&&a!==b&&(a<8||b<8);
+}
+function exchangeLabel(list,a,b){
+ const name=i=>C[list[i]].name;
+ if(a<8&&b<8)return name(a)+' ↔ '+name(b);
+ return name(a>=8?a:b)+' 替换 '+name(a<8?a:b);
+}
+function updateCards(win,edit){
+ const {list,focus,source,undo,note}=edit;
+ const armed=source>=0,valid=canExchange(source,focus),reorder=valid&&focus<8&&source<8;
+ const deck=list.slice(0,8);
  const avg=(deck.reduce((n,k)=>n+C[k].cost,0)/8).toFixed(1);
  win.querySelector('.lineLabel').textContent='首行起手　·　平均消耗 '+avg;
  win.querySelectorAll('.chip').forEach((el,i)=>el.classList.toggle('on',PRESETS[i][1].every((k,j)=>deck[j]===k)));
@@ -1140,12 +1175,26 @@ function updateCards(win,{list,focus,selected:sel}){
    el.setAttribute('aria-label',C[cid].name);
    el.innerHTML=cardFace(cid)+(i<4?'<small>'+(i+1)+'</small>':'');
   }
-  el.classList.toggle('chosen',i===sel);
-  el.classList.toggle('swappable',sel>=0&&sel!==i&&(sel<8||i<8));
-  el.setAttribute('aria-pressed',i===sel);
+  el.classList.toggle('chosen',i===focus);
+  el.classList.toggle('origin',i===source);
+  el.classList.toggle('swappable',armed&&canExchange(source,i));
+  el.setAttribute('aria-pressed',i===focus);
  });
- win.querySelector('.deckHint').textContent=sel<0?'点两张牌互换位置，可调整起手顺序':'已选「'+C[list[sel]].name+'」· '+(sel>=8?'点上方出战牌替换':'再点一张牌交换')+'　再点原牌取消';
- const detail=win.querySelector('.cardDetail');
+ const button=op=>win.querySelector('[data-do="'+op+'"]');
+ win.classList.toggle('replacing',armed);
+ button('deckSave').disabled=armed;
+ button('deckUndo').hidden=armed||!undo;
+ button('replaceStart').hidden=armed;
+ button('replaceCancel').hidden=!armed;
+ const confirm=button('replaceConfirm');
+ confirm.hidden=!armed;confirm.disabled=!valid;
+ confirm.querySelector('span').textContent=reorder?'确认换位':'确认替换';
+ win.querySelector('.deckHint').textContent=!armed?(note||'点牌查看详情，拖到另一张牌上交换'):
+  valid?exchangeLabel(list,source,focus):source>=8?'请选择要换下的出战牌':'选备选牌替换，选出战牌换位';
+ updateCardDetail(win,list[focus]);
+}
+function updateCardDetail(win,id){
+ const detail=win.querySelector('.cardDetail'),c=C[id];
  if(detail.dataset.card===String(id))return;
  detail.dataset.card=id;
  const stats=c.spell?`<div><b>范围</b> ${c.area}</div><div><b>落地</b> ${c.deploy} 秒</div>`:
@@ -1155,20 +1204,34 @@ function updateCards(win,{list,focus,selected:sel}){
 }
 function pickSlot(s,i){
  const ed=decksOpen[s];if(!ed)return;
- const old=ed.selected;
- ed.focus=i;
- if(old===i)ed.selected=-1;
- else if(old===-1||(old>=8&&i>=8))ed.selected=i;
- else{
-  const tmp=ed.list[i];ed.list[i]=ed.list[old];ed.list[old]=tmp;ed.selected=-1;ed.focus=old;
-  sound.play('play',.76);
- }
+ // Viewing cards never changes the deck, even when previewing a replacement.
+ ed.focus=i;ed.note='';
+ if(ed.source>=8&&i>=8)ed.source=i;
  drawDeck(s);
+}
+function stageExchange(s,on){
+ const ed=decksOpen[s];if(!ed||ed.tab)return;
+ if(!on&&ed.source>=0)ed.focus=ed.source;
+ ed.source=on?ed.focus:-1;ed.note='';drawDeck(s);
+}
+function exchangeCards(s,a,b){
+ const ed=decksOpen[s];if(!ed||ed.tab||!canExchange(a,b))return;
+ ed.undo={a,b,focus:ed.focus};
+ ed.note=a<8&&b<8?'已换位 · '+exchangeLabel(ed.list,a,b):'已用'+exchangeLabel(ed.list,a,b);
+ [ed.list[a],ed.list[b]]=[ed.list[b],ed.list[a]];
+ ed.source=-1;ed.focus=b<8?b:a;
+ sound.play('play',.76);drawDeck(s);
+}
+function undoExchange(s){
+ const ed=decksOpen[s];if(!ed?.undo||ed.source>=0)return;
+ const {a,b,focus}=ed.undo;
+ [ed.list[a],ed.list[b]]=[ed.list[b],ed.list[a]];
+ ed.focus=focus;ed.undo=null;ed.note='已撤销上一次换牌';drawDeck(s);
 }
 function preset(s,i){
  const ed=decksOpen[s];if(!ed)return;
  const deck=PRESETS[i][1];ed.list=deck.concat(ed.list.filter(id=>!deck.includes(id)));
- ed.selected=-1;ed.focus=0;drawDeck(s);
+ ed.source=-1;ed.focus=0;ed.undo=null;ed.note='';drawDeck(s);
 }
 
 function panelShell(title,icon,inside){
@@ -1862,8 +1925,23 @@ function interpolate(g,prev,now){
 }
 
 const pressing=new Map();
+function releasePress(id){
+ const ui=pressing.get(id);if(!ui)return;
+ pressing.delete(id);ui.el.classList.remove('pressed');
+ if(!ui.ghost)return;
+ ui.ghost.remove();ui.el.classList.remove('lifted');ui.win.classList.remove('dragging');
+ for(const slot of ui.win.querySelectorAll('.slot'))slot.classList.remove('dropHere','dropOption');
+ const hint=ui.win.querySelector('.deckHint');
+ if(hint){
+  hint.textContent=ui.hint;
+  updateCardDetail(ui.win,ui.edit.list[ui.edit.focus]);
+ }
+}
+function cancelPresses(){
+ for(const id of pressing.keys())releasePress(id);
+}
 function clearInput(){
- selected=[null,null];aim=[null,null];downId=[null,null];hands.clear();pressing.clear();
+ selected=[null,null];aim=[null,null];downId=[null,null];hands.clear();cancelPresses();
  needsUI=true;
 }
 function cancelSelection(s){
@@ -1893,6 +1971,36 @@ function drop(s,v){
  if(err){toast(err,s,990);aim[s]=null;needsUI=true;return}
  cancelSelection(s);
 }
+// Captured events target the app. Only accept drops on a real card in the same editor.
+function deckTarget(ui,e){
+ const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');
+ return target&&ui.editor.contains(target)&&canExchange(ui.index,+target.dataset.i)?target:null;
+}
+function moveDeckCard(ui,e){
+ const {el,rect,editor,index}=ui;
+ if(!ui.ghost){
+  const threshold=Math.max(10,Math.min(rect.width,rect.height)*.19);
+  if(Math.hypot(e.clientX-ui.x,e.clientY-ui.y)<threshold)return;
+  ui.win=el.closest('.deckWindow');ui.win.classList.add('dragging');
+  updateCardDetail(ui.win,ui.edit.list[index]);
+  ui.hint=ui.win.querySelector('.deckHint').textContent;
+  ui.bounds=editor.getBoundingClientRect();
+  const ghost=ui.ghost=document.createElement('div');
+  ghost.className='deckGhost';ghost.setAttribute('aria-hidden','true');
+  ghost.append(el.firstElementChild.cloneNode(true));
+  Object.assign(ghost.style,{width:rect.width+'px',height:rect.height+'px',fontSize:getComputedStyle(el).fontSize});
+  editor.append(ghost);el.classList.add('lifted');
+  for(const slot of editor.querySelectorAll('.slot'))slot.classList.toggle('dropOption',canExchange(index,+slot.dataset.i));
+ }
+ const x=clamp(e.clientX-ui.bounds.left-rect.width*.5,4,ui.bounds.width-rect.width-4);
+ const y=clamp(e.clientY-ui.bounds.top-rect.height*1.28,4,ui.bounds.height-rect.height-4);
+ ui.ghost.style.transform='translate3d('+x+'px,'+y+'px,0)';
+ const target=deckTarget(ui,e);
+ if(ui.over===target)return;
+ ui.over?.classList.remove('dropHere');ui.over=target;target?.classList.add('dropHere');
+ ui.win.querySelector('.deckHint').textContent=target?(index<8&&+target.dataset.i<8?'松手换位 · ':'松手用')+exchangeLabel(ui.edit.list,index,+target.dataset.i):
+  index<8?'拖到其他牌上，移到空白处取消':'拖到上方出战牌，移到空白处取消';
+}
 function down(e){
  if(e.button!==undefined&&e.button!==0||!loaded)return;
  sound.unlock();
@@ -1900,8 +2008,14 @@ function down(e){
  if(el&&el.disabled)return;
  const id=e.pointerId;
  if(el&&el.hasAttribute('data-do')){
-  const rect=el.getBoundingClientRect();
-  pressing.set(id,{el,rect,phase,overlay,s:seat>=0?seat:+(e.clientX>=vw/2)});
+  const rect=el.getBoundingClientRect(),editor=el.closest('.deckEditor');
+  if(editor&&Array.from(pressing.values()).some(p=>p.editor===editor))return;
+  const s=editor?+editor.dataset.s:seat>=0?seat:+(e.clientX>=vw/2);
+  const ui={el,rect,phase,overlay,s,editor};
+  if(el.dataset.do==='inspectCard'&&decksOpen[s]?.source===-1){
+   Object.assign(ui,{edit:decksOpen[s],index:+el.dataset.i,x:e.clientX,y:e.clientY});
+  }
+  pressing.set(id,ui);
   e.preventDefault();
   try{app.setPointerCapture(id)}catch(e){}
   el.classList.add('pressed');return;
@@ -1921,6 +2035,12 @@ function down(e){
  try{app.setPointerCapture(id)}catch(e){}
 }
 function move(e){
+ const ui=pressing.get(e.pointerId);
+ if(ui?.edit){
+  if(ui.el.isConnected&&ui.edit===decksOpen[ui.s]&&phase===ui.phase&&overlay===ui.overlay)moveDeckCard(ui,e);
+  else releasePress(e.pointerId);
+  e.preventDefault();return;
+ }
  const record=hands.get(e.pointerId);
  if(!record||phase!=='fight')return;
  const {s,x,y,card}=record;
@@ -1931,8 +2051,15 @@ function move(e){
 function up(e,cancel=false){
  const id=e.pointerId,ui=pressing.get(id);
  if(ui){
-  pressing.delete(id);ui.el.classList.remove('pressed');
+  releasePress(id);
   const {el,rect:r}=ui;
+  if(ui.ghost){
+   if(!cancel&&el.isConnected&&ui.edit===decksOpen[ui.s]&&phase===ui.phase&&overlay===ui.overlay){
+    const target=deckTarget(ui,e);
+    if(target)exchangeCards(ui.s,ui.index,+target.dataset.i);
+   }
+   return;
+  }
   if(!cancel&&phase===ui.phase&&ui.overlay===overlay&&e.clientX>=r.left-7&&e.clientX<=r.right+7&&e.clientY>=r.top-7&&e.clientY<=r.bottom+7){
    if(el.isConnected||el.dataset.do==='ready'||el.dataset.do==='rematch')action(el,ui.s);
   }
@@ -1976,6 +2103,11 @@ function keydown(e){
  const code=e.code||e.key;
  if(code==='Escape'){
   if(overlay){closePanel();return}
+  if(Array.from(pressing.values()).some(p=>p.editor)){cancelPresses();return}
+  if(decksOpen.some(ed=>ed&&ed.source>=0)){
+   for(const s of [0,1])if(decksOpen[s]?.source>=0)stageExchange(s,false);
+   return;
+  }
   if(decksOpen.some(Boolean)){for(const s of [0,1])closeDeck(s,false);return}
   if(selected.some(Boolean)){clearInput();return}
   if(phase==='fight')pauseGame();
@@ -2005,6 +2137,8 @@ app.addEventListener('pointerdown',down,{passive:false});
 window.addEventListener('pointermove',move,{passive:false});
 window.addEventListener('pointerup',e=>up(e,false),{passive:false});
 window.addEventListener('pointercancel',e=>up(e,true),{passive:false});
+app.addEventListener('lostpointercapture',e=>releasePress(e.pointerId));
+window.addEventListener('resize',cancelPresses);
 window.addEventListener('keydown',keydown);
 app.addEventListener('click',e=>{
  const el=e.target.closest('button[data-do]');
@@ -2013,8 +2147,7 @@ app.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('dragstart',e=>e.preventDefault());
 window.addEventListener('blur',()=>{
- for(const ui of pressing.values())ui.el.classList.remove('pressed');
- pressing.clear();
+ cancelPresses();
  if(hands.size)clearInput();
 });
 document.addEventListener('visibilitychange',()=>{
@@ -2176,9 +2309,16 @@ function action(el,hitSide){
   case 'deck':openDeck(s);return;
   case 'deckCancel':closeDeck(s,false);return;
   case 'deckSave':closeDeck(s,true);return;
-  case 'swap':pickSlot(s,i);return;
+  case 'inspectCard':pickSlot(s,i);return;
+  case 'replaceStart':stageExchange(s,true);return;
+  case 'replaceCancel':stageExchange(s,false);return;
+  case 'replaceConfirm':{
+   const ed=decksOpen[s];if(ed)exchangeCards(s,ed.source,ed.focus);
+   return;
+  }
+  case 'deckUndo':undoExchange(s);return;
   case 'preset':preset(s,i);return;
-  case 'leaderTab':if(decksOpen[s]){decksOpen[s].tab=!decksOpen[s].tab;drawDeck(s)}return;
+  case 'leaderTab':if(decksOpen[s]){decksOpen[s].source=-1;decksOpen[s].tab=!decksOpen[s].tab;drawDeck(s)}return;
   case 'pickLeader':if(decksOpen[s]){decksOpen[s].cap=i;drawDeck(s);sound.play('wind',.48)}return;
   case 'sound':setPref('silent',!prefs.silent);
    if(!prefs.silent&&!prefs.sound&&!prefs.music){prefs.sound=true;persist()}

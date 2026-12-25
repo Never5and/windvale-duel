@@ -125,8 +125,16 @@ h1,h2,h3,p{margin:0}em,i{font-style:normal}h2,h3{letter-spacing:.03em}small{font
 .slot{display:block;margin:0;font-size:.9em}
 .slot .card{border-radius:.48em;border-width:.12em}.slot small{position:absolute;right:0;top:0;background:#071831d1;line-height:1.6em;min-width:1.55em;font-size:.81em;border-radius:0 .44em 0 .36em}
 .deckWindow button:not(:disabled):active{transform:none}
-.slot.chosen .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
-.slot.swappable .card{border-color:#84e0ff}
+.deckWindow:not(.replacing) .slot{cursor:grab}
+.slot.swappable .card,.slot.dropOption .card{border-color:#84e0ff;box-shadow:0 0 0 .08em #4aadff,0 .14em .23em #041126}
+.deckWindow:not(.dragging) .slot.chosen .card,.slot.origin .card{border-color:#fff9a4;box-shadow:0 0 0 .13em #ffbd38,0 0 .74em #ffcb41b3}
+.slot.origin:after,.replacing .slot.chosen:not(.origin):after,.slot.dropHere:after{position:absolute;content:'已选';left:50%;top:45%;transform:translate(-50%,-50%);border-radius:1em;padding:.25em .52em;line-height:1.15;background:#ffdb73;color:#513208;box-shadow:0 .13em .25em #04112688;font-size:.87em;pointer-events:none}
+.deckWindow.replacing .slot.chosen:not(.origin) .card,.slot.dropHere .card{border-color:#b3ffeb;box-shadow:0 0 0 .14em #48f6c6,0 0 .73em #3de7c498}
+.replacing .slot.chosen:not(.origin):after,.slot.dropHere:after{content:'目标';background:#67f9d2;color:#033e35}
+.slot.dropHere:after{content:'松手'}
+.slot.lifted .card{opacity:.42}
+.deckGhost{position:absolute;left:0;top:0;pointer-events:none;z-index:5;filter:drop-shadow(0 .46em .36em #030b1da6);will-change:transform}
+.deckGhost .card{border-color:#ffea8c;box-shadow:0 0 0 .1em #ffa431}
 .slot .gem{font-size:.89em}.slot .cardlabel{font-size:.86em}
 .cardDetail{flex:1;padding:.94em .7em;background:#08183285;border-radius:.75em;display:flex;flex-direction:column;align-items:stretch;border:1px solid #5778a277;gap:.88em;justify-content:center;min-width:0}
 .sample{display:flex;align-items:center;justify-content:center;width:100%;height:40%;min-height:0}
@@ -136,7 +144,16 @@ h1,h2,h3,p{margin:0}em,i{font-style:normal}h2,h3{letter-spacing:.03em}small{font
 .detailText p{font-size:.98em;color:#d7e9ff}.stats{margin-bottom:.6em;font-size:.98em}
 .stats>div{display:flex;justify-content:space-between;gap:.1em;white-space:nowrap;line-height:1.65}
 .stats b{color:#9fbad7}
-.deckHint{padding-top:.33em;text-align:center;font-size:.87em;color:#ffe8a7}
+.deckActions{display:flex;align-items:center;flex:none;height:2.52em;gap:.52em}
+.deckHint{flex:1;font-size:.88em;line-height:1.3;color:#ffe8a7;font-weight:700}
+.deckActions button{height:2.48em;font-size:.95em;flex:none;padding:0 .72em}
+.deckActions .exchangeBtn{min-width:8.1em}
+.deckActions .plate.exchangeBtn{background:linear-gradient(#55cbff,#278bef 48%,#1368cc 51%,#237ee4);border-color:#06265e;box-shadow:0 .17em 0 #093a80,0 .24em 0 #06142c,inset 0 .1em #c5f4ffb8}
+.deckActions .plate.exchangeBtn svg{color:#fff}
+.deckActions .exchangeBtn:disabled{background:#364b68;color:#b8cbe1;border-color:#071b35;box-shadow:0 .14em #06152f;text-shadow:none;opacity:1}
+.deckWindow.replacing .deckHint{color:#afffed}
+.deckWindow.dragging .deckHint{color:#a0fada}
+.deckWindow.dragging{cursor:grabbing}
 #dialog,#curtain{z-index:20;display:flex;align-items:center;justify-content:center;gap:4vw;background:radial-gradient(ellipse,#091d3e74,#04112ad4)}
 #dialog{background-color:#09152b52;z-index:22}
 .panel{font-size:min(calc(var(--h)*2.75),calc(var(--w)*1.64));max-width:94%;max-height:94%;width:32em;padding:1.31em 1.66em 1.55em;display:flex;flex-direction:column;gap:1em;align-items:stretch;overflow:hidden}

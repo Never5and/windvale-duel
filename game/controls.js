@@ -1,7 +1,22 @@
 
 const pressing=new Map();
+function releasePress(id){
+ const ui=pressing.get(id);if(!ui)return;
+ pressing.delete(id);ui.el.classList.remove('pressed');
+ if(!ui.ghost)return;
+ ui.ghost.remove();ui.el.classList.remove('lifted');ui.win.classList.remove('dragging');
+ for(const slot of ui.win.querySelectorAll('.slot'))slot.classList.remove('dropHere','dropOption');
+ const hint=ui.win.querySelector('.deckHint');
+ if(hint){
+  hint.textContent=ui.hint;
+  updateCardDetail(ui.win,ui.edit.list[ui.edit.focus]);
+ }
+}
+function cancelPresses(){
+ for(const id of pressing.keys())releasePress(id);
+}
 function clearInput(){
- selected=[null,null];aim=[null,null];downId=[null,null];hands.clear();pressing.clear();
+ selected=[null,null];aim=[null,null];downId=[null,null];hands.clear();cancelPresses();
  needsUI=true;
 }
 function cancelSelection(s){
@@ -31,6 +46,36 @@ function drop(s,v){
  if(err){toast(err,s,990);aim[s]=null;needsUI=true;return}
  cancelSelection(s);
 }
+// Captured events target the app. Only accept drops on a real card in the same editor.
+function deckTarget(ui,e){
+ const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');
+ return target&&ui.editor.contains(target)&&canExchange(ui.index,+target.dataset.i)?target:null;
+}
+function moveDeckCard(ui,e){
+ const {el,rect,editor,index}=ui;
+ if(!ui.ghost){
+  const threshold=Math.max(10,Math.min(rect.width,rect.height)*.19);
+  if(Math.hypot(e.clientX-ui.x,e.clientY-ui.y)<threshold)return;
+  ui.win=el.closest('.deckWindow');ui.win.classList.add('dragging');
+  updateCardDetail(ui.win,ui.edit.list[index]);
+  ui.hint=ui.win.querySelector('.deckHint').textContent;
+  ui.bounds=editor.getBoundingClientRect();
+  const ghost=ui.ghost=document.createElement('div');
+  ghost.className='deckGhost';ghost.setAttribute('aria-hidden','true');
+  ghost.append(el.firstElementChild.cloneNode(true));
+  Object.assign(ghost.style,{width:rect.width+'px',height:rect.height+'px',fontSize:getComputedStyle(el).fontSize});
+  editor.append(ghost);el.classList.add('lifted');
+  for(const slot of editor.querySelectorAll('.slot'))slot.classList.toggle('dropOption',canExchange(index,+slot.dataset.i));
+ }
+ const x=clamp(e.clientX-ui.bounds.left-rect.width*.5,4,ui.bounds.width-rect.width-4);
+ const y=clamp(e.clientY-ui.bounds.top-rect.height*1.28,4,ui.bounds.height-rect.height-4);
+ ui.ghost.style.transform='translate3d('+x+'px,'+y+'px,0)';
+ const target=deckTarget(ui,e);
+ if(ui.over===target)return;
+ ui.over?.classList.remove('dropHere');ui.over=target;target?.classList.add('dropHere');
+ ui.win.querySelector('.deckHint').textContent=target?(index<8&&+target.dataset.i<8?'松手换位 · ':'松手用')+exchangeLabel(ui.edit.list,index,+target.dataset.i):
+  index<8?'拖到其他牌上，移到空白处取消':'拖到上方出战牌，移到空白处取消';
+}
 function down(e){
  if(e.button!==undefined&&e.button!==0||!loaded)return;
  sound.unlock();
@@ -38,8 +83,14 @@ function down(e){
  if(el&&el.disabled)return;
  const id=e.pointerId;
  if(el&&el.hasAttribute('data-do')){
-  const rect=el.getBoundingClientRect();
-  pressing.set(id,{el,rect,phase,overlay,s:seat>=0?seat:+(e.clientX>=vw/2)});
+  const rect=el.getBoundingClientRect(),editor=el.closest('.deckEditor');
+  if(editor&&Array.from(pressing.values()).some(p=>p.editor===editor))return;
+  const s=editor?+editor.dataset.s:seat>=0?seat:+(e.clientX>=vw/2);
+  const ui={el,rect,phase,overlay,s,editor};
+  if(el.dataset.do==='inspectCard'&&decksOpen[s]?.source===-1){
+   Object.assign(ui,{edit:decksOpen[s],index:+el.dataset.i,x:e.clientX,y:e.clientY});
+  }
+  pressing.set(id,ui);
   e.preventDefault();
   try{app.setPointerCapture(id)}catch(e){}
   el.classList.add('pressed');return;
@@ -59,6 +110,12 @@ function down(e){
  try{app.setPointerCapture(id)}catch(e){}
 }
 function move(e){
+ const ui=pressing.get(e.pointerId);
+ if(ui?.edit){
+  if(ui.el.isConnected&&ui.edit===decksOpen[ui.s]&&phase===ui.phase&&overlay===ui.overlay)moveDeckCard(ui,e);
+  else releasePress(e.pointerId);
+  e.preventDefault();return;
+ }
  const record=hands.get(e.pointerId);
  if(!record||phase!=='fight')return;
  const {s,x,y,card}=record;
@@ -69,8 +126,15 @@ function move(e){
 function up(e,cancel=false){
  const id=e.pointerId,ui=pressing.get(id);
  if(ui){
-  pressing.delete(id);ui.el.classList.remove('pressed');
+  releasePress(id);
   const {el,rect:r}=ui;
+  if(ui.ghost){
+   if(!cancel&&el.isConnected&&ui.edit===decksOpen[ui.s]&&phase===ui.phase&&overlay===ui.overlay){
+    const target=deckTarget(ui,e);
+    if(target)exchangeCards(ui.s,ui.index,+target.dataset.i);
+   }
+   return;
+  }
   if(!cancel&&phase===ui.phase&&ui.overlay===overlay&&e.clientX>=r.left-7&&e.clientX<=r.right+7&&e.clientY>=r.top-7&&e.clientY<=r.bottom+7){
    if(el.isConnected||el.dataset.do==='ready'||el.dataset.do==='rematch')action(el,ui.s);
   }
@@ -114,6 +178,11 @@ function keydown(e){
  const code=e.code||e.key;
  if(code==='Escape'){
   if(overlay){closePanel();return}
+  if(Array.from(pressing.values()).some(p=>p.editor)){cancelPresses();return}
+  if(decksOpen.some(ed=>ed&&ed.source>=0)){
+   for(const s of [0,1])if(decksOpen[s]?.source>=0)stageExchange(s,false);
+   return;
+  }
   if(decksOpen.some(Boolean)){for(const s of [0,1])closeDeck(s,false);return}
   if(selected.some(Boolean)){clearInput();return}
   if(phase==='fight')pauseGame();
@@ -143,6 +212,8 @@ app.addEventListener('pointerdown',down,{passive:false});
 window.addEventListener('pointermove',move,{passive:false});
 window.addEventListener('pointerup',e=>up(e,false),{passive:false});
 window.addEventListener('pointercancel',e=>up(e,true),{passive:false});
+app.addEventListener('lostpointercapture',e=>releasePress(e.pointerId));
+window.addEventListener('resize',cancelPresses);
 window.addEventListener('keydown',keydown);
 app.addEventListener('click',e=>{
  const el=e.target.closest('button[data-do]');
@@ -151,8 +222,7 @@ app.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('dragstart',e=>e.preventDefault());
 window.addEventListener('blur',()=>{
- for(const ui of pressing.values())ui.el.classList.remove('pressed');
- pressing.clear();
+ cancelPresses();
  if(hands.size)clearInput();
 });
 document.addEventListener('visibilitychange',()=>{
