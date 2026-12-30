@@ -6,6 +6,16 @@
 
 [![《风谷对决》32∶9 实机画面，左侧为蓝方，右侧为红方](docs/preview.jpg)](https://never5and.github.io/windvale-duel/)
 
+## PS5 与 Xbox 手柄和双屏联机
+
+驻车后，在系统中连接 DualSense 或 Xbox 手柄，进入游戏按任意键。浏览器开放手柄输入后，游戏会自动切换按键提示。主菜单点手柄图标或同时按下两根摇杆可查看键位。
+
+四个面键从左到右选牌，方向键上、下部署。右摇杆调落点，R1 或 RB 出牌，R2 或 RT 选择统领技。
+
+[打开四位投屏码配对](https://never5and.github.io/windvale-duel/?pair=1)　两块屏幕打开同一款游戏，分别选左屏和右屏。右屏输入左屏的四位投屏码，两边都点「开始配对联动」，显示绿色状态后点「进入双屏游戏」。主菜单也可按住创建键再按选项键，或按住视图键再按菜单键。
+
+两屏请保持前台。独立设备需在可互访的同一网络中使用支持 WebRTC 的浏览器。同源双窗口支持本机直连。不同车机系统对网页手柄和通信能力的支持可能不同。
+
 ## 选一种方式开始
 
 | 场景 | 开始方法 |
@@ -15,7 +25,7 @@
 | 两块独立屏幕 | 将[双屏包](https://github.com/Never5and/windvale-duel/releases/latest/download/Windvale-Duel-Windows-x64.zip)完整解压到 Windows x64 电脑，双击 `启动双屏.cmd`，保持窗口开启。 |
 | 单人 | 在大厅选择「人机练习」，可选轻松、标准或挑战。 |
 
-**两块独立屏幕需要本地房间。** 电脑和两个浏览器需处于同一可信局域网且能互访。在两边输入命令窗口显示的同一个「双屏地址」，保留末尾的六位房间号，分别选「蓝方左屏」和「红方右屏」。直接在两个浏览器里打开网页版会得到两场独立游戏。房间只应在局域网内使用，请勿将服务端口公开到互联网。
+**旧版局域网工具的连接方法**　 电脑和两个浏览器需处于同一可信局域网且能互访。在两边输入命令窗口显示的同一个「双屏地址」，保留末尾的六位房间号，分别选「蓝方左屏」和「红方右屏」。网页版可直接用四位投屏码配对。房间只应在局域网内使用，请勿将服务端口公开到互联网。
 
 在车内仅限车辆停稳、处于驻车状态且系统允许娱乐时使用。游戏不会读取车辆状态。连屏布局需要浏览器能跨屏显示，双屏模式需要两个浏览器同时保持前台。不同车机的支持情况可能有差异。
 
@@ -50,7 +60,7 @@ node build/build.cjs
 node test/regression.cjs
 ```
 
-- 打开 `release/game.html` 可以同屏对战。运行 `node release/server.cjs` 可开启局域网房间。只在本机测试时加 `--local`。
+- 打开 `release/index.html` 试玩带手柄和投屏码的新版本。原有 `release/game.html` 保留局域网服务端协议。运行 `node release/server.cjs` 可开启局域网房间。只在本机测试时加 `--local`。
 - `node build/build.cjs --pages` 同时更新 `docs/index.html`。GitHub Pages 使用 `main` 分支的 `/docs` 目录。
 - `game/` 包含战斗逻辑、渲染、交互和房间服务。`build/assets/` 包含游戏使用的全部图像和音频。美术使用 imagegen 生成，音乐及音效使用 Sound 生成。
 - `test/` 包含规则、平衡和浏览器测试。浏览器测试另需 Chrome 和 playwright-core，可通过 `CHROME` 和 `PW_PATH` 指定路径。运行 `node test/deck.cjs` 检查选牌与确认流程，`node test/deck-drag.cjs` 检查双指换牌和撤销，`node test/local.cjs` 测同屏操作，`node test/lan.cjs` 测双屏同步、重连和再战。

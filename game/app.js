@@ -67,7 +67,8 @@ function action(el,hitSide){
    mode=op;ready=[false,false];menu();return;
   case 'difficulty':difficult=(difficult+1)%3;menu();return;
   case 'full':full();return;
-  case 'link':case 'help':case 'help2':case 'settings':case 'leaveMatch':
+  case 'link':if(!LAN&&window.CarArcade){CarArcade.openPair();return} // fall through for legacy LAN
+  case 'help':case 'help2':case 'settings':case 'leaveMatch':
    openPanel(op,overlay?overlaySide:s);return;
   case 'close':closePanel();return;
   case 'home':resetMenu(true);return;
@@ -95,16 +96,16 @@ function frame(now){
  const elapsed=Math.max(0,now-lastTick);
  lastTick=now;
  if(phase==='fight'&&game){
-  if(seat<0){
+  if(seat<0||!LAN&&seat===0){
    if(elapsed>1600){pauseGame('游戏已暂停，确认后继续');requestAnimationFrame(frame);return}
    carry+=Math.min(elapsed,240);
    while(carry>=1000/TICK&&!game.result){
     if(mode==='ai')V.think(game,1,difficult);
-    V.step(game);carry-=1000/TICK;
+    V.step(game);carry-=1000/TICK;if(!LAN&&window.CarArcade)windRoom?.advance();if(phase!=='fight')break;
    }
   }
   cues(game);
-  if(seat<0&&game.result){endGame();requestAnimationFrame(frame);return}
+  if((seat<0||!LAN&&seat===0)&&game.result){endGame();requestAnimationFrame(frame);return}
   if(now-uiAt>55||needsUI){updateHUD(now);uiAt=now}
   if(prefs.density!=='low'||now-frameTime>29){
    render(seat>=0?interpolate(game,before,now):game,now);frameTime=now;

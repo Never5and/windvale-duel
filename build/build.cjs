@@ -8,7 +8,8 @@ for(const k of fs.readdirSync(assets).filter(k=>/\.(webp|mp3)$/.test(k)).sort())
  let mime=k.endsWith('.mp3')?'audio/mpeg':'image/webp';
  bundle[k]='data:'+mime+';base64,'+fs.readFileSync(path.join(assets,k)).toString("base64");
 }
-const pieces=['common.js','layout.js','lobby.js','panels.js','hud.js','visual.js','controls.js','room.js','app.js'];
+function render(legacy=false){
+const pieces=['common.js','layout.js','lobby.js','panels.js','hud.js','visual.js','controls.js',legacy?'room.js':'screens.js','scene.js','app.js'];
 const js=pieces.map(read).join('\n\n');
 new Function(js);
 const html=read('template.html')
@@ -16,7 +17,11 @@ const html=read('template.html')
  .replace('/*RULES*/',()=>read('engine.js'))
  .replace('/*GAME*/',()=>js)
  .replace('/*ASSETS*/{}',()=>JSON.stringify(bundle));
-fs.writeFileSync(path.join(out,'game.html'),html);
+return legacy?html:html.replace('</head>',()=>'<script>\n'+read('controller.js')+'\n</script>\n</head>');
+}
+const html=render();
+fs.writeFileSync(path.join(out,'game.html'),render(true));
+fs.writeFileSync(path.join(out,'index.html'),html);
 for(const f of ['server.cjs','engine.js'])fs.copyFileSync(path.join(src,f),path.join(out,f));
 fs.cpSync(path.join(base,'vendor/ws'),path.join(out,'node_modules/ws'),{recursive:true});
 if(process.argv.includes('--pages')){

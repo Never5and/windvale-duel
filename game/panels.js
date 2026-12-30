@@ -15,7 +15,7 @@ function openPanel(kind,s=seat>=0?seat:0){
   html=panelShell('设置','set',switchRow('silent','全部静音')+switchRow('sound','对战音效')+(seat===1?'<div class="row"><span>背景音乐</span><small>由左屏播放</small></div>':switchRow('music','背景音乐'))+switchRow('frames','环境动效')+
    setRow('density','画质',[['low','流畅'],['auto','自动'],['high','高清']])+
    (seat<0&&phase==='menu'?setRow('layout','界面布局',[['auto','自动'],['normal','单屏'],['split','连屏']]):'')+
-   `<p class="hintText">${seat>=0?'已连接局域网房间。画质和声音仅对当前屏幕生效。':'连屏布局把计时和操作控件分放在两侧，适合有中央接缝的超宽窗口。'} 设置自动保存在本机。</p>
+   `<p class="hintText">${seat>=0?'双屏已联动。画质和声音仅对当前屏幕生效。':'连屏布局把计时和操作控件分放在两侧，适合有中央接缝的超宽窗口。'} 设置自动保存在本机。</p>
     <div class="barbtn">${btn('full','切换全屏','full')}${btn('close','完成','tick','gold')}</div>`);
  }else if(kind==='link'){
   html=panelShell('双屏对战','screens',
