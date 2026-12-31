@@ -636,8 +636,14 @@ function renderDock(){
    (activePads[0].label===activePads[1].label?activePads[0].label+' ×2':activePads.map(p=>p.label).join(' + ')):
    primary?.label||'手柄';
  const w=innerWidth,h=innerHeight;
- const [x=50,y=7,small=false]=app.place?.(w/h,w,h,playing)||[];
+ const [x=50,y=7,small=false,roomWidth]=app.place?.(w/h,w,h,playing)||[];
  dock.classList.toggle('small',small);
+ if(roomWidth!=null||el('device').hidden||el('pairTitle').hidden){
+   const device=el('device'),title=el('pairTitle');
+   device.hidden=title.hidden=false;
+   if(dock.offsetWidth>roomWidth)device.hidden=true;
+   if(dock.offsetWidth>roomWidth)title.hidden=true;
+ }
  if(extraMark&&app.mark)app.mark(el('credit'),w,h);
  dock.style.setProperty('--x',limit(w*x/100,dock.offsetWidth*.5+6,w-dock.offsetWidth*.5-6)+'px');
  dock.style.setProperty('--y',limit(h*y/100,dock.offsetHeight*.5+4,h-dock.offsetHeight*.5-4)+'px')

@@ -89,7 +89,15 @@ CarArcade.use({
  room:'wind',ready:()=>loaded,
  home:()=>phase==='menu'&&!overlay&&!decksOpen.some(Boolean),
  paused:()=>!overlay&&(phase==='pause'||phase==='end'),
- place:(a,w,h)=>[a>2.5?34:seat>=0?52:53.5,7.3,w<1020],
+ place:(a,w,h)=>{
+   const row=lobby.querySelector('.menubar');
+   if(phase!=='menu'||!row||!row.querySelector('.creator-id'))return [a>2.5?34:52,7.3,w<1020];
+   const start=row.querySelector('.creator-id').nextElementSibling.getBoundingClientRect().right;
+   const end=row.lastElementChild.getBoundingClientRect().left;
+   const box=row.getBoundingClientRect();
+   if(end<=start)return [a>2.5?34:52,7.3,w<1020];
+   return [(start+end)*50/w,(box.y+box.height*.5)*100/h,w<1020,end-start-14]
+ },
  guide:()=>({title:'风谷对决',rows:[[[2,0,1,3],'从左到右选第 1 至 4 张牌'],[[12,13],'部署上路 / 下路'],[[4,5],'选上一张 / 下一张'],[7,'选择统领技'],[6,'取消选牌'],[9,'暂停 / 准备继续']],
    note:'选牌后按上或下直接部署，也可以用右摇杆细调落点、按右肩键出牌。'}),
  unlock:()=>sound.unlock(),
