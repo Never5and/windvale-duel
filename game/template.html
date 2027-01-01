@@ -2,6 +2,144 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>
+/* Shared by the shelf and the standalone builds. Keep the original device
+   pixel ratio for CSS/input. Only the games' render targets use .density(). */
+(function(key){
+ 'use strict';
+ if(window.N5Display)return;
+ const q=new URLSearchParams(location.search),name='never5and-performance.v1';
+ const isHall=key==='shelf',dual=window!==parent&&q.get('hall')==='2';
+ const valid=x=>['auto','8155','full'].includes(x);
+ let pref='auto',parentLink=null;
+ try{if(dual&&parent.location.origin===location.origin)parentLink=parent.Never5andLounge}catch{}
+ try{const v=localStorage.getItem(name);if(valid(v))pref=v}catch{}
+ if(valid(q.get('perf')))pref=q.get('perf');
+ let fixed=!!parentLink,reason='',identified=false;
+ const info=[navigator.userAgent,navigator.platform,navigator.userAgentData?.platform].filter(Boolean).join(' ');
+ const android=/Android|Li[ _-]?Auto|Li[ _-]?Xiang|\bIVI\b|Automotive|理想|Qualcomm|Adreno|QCOM/i.test(info);
+ const chip=s=>/(?:^|[^a-z0-9.])(?:SA|SM|QCOM|Snapdragon|Qualcomm)?[ _/-]?8155P?(?![a-z0-9.])/i.test(s);
+ const car=s=>/\bLi[ _-]?(?:Auto|Xiang)|理想|\bL9\b|Automotive|HeadUnit|\bIVI\b|carbrowser|车机|LiOS|LiCar/i.test(s);
+ let gpu='';
+ function renderer(){
+  if(!android||dual||chip(info)||pref!=='auto')return '';
+  let ctx;
+  try{
+   const c=document.createElement('canvas');c.width=c.height=2;
+   ctx=c.getContext('webgl',{alpha:false,antialias:false,depth:false});
+   const ext=ctx&&ctx.getExtension('WEBGL_debug_renderer_info');
+   return ext?String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)):'';
+  }catch{return ''}
+  finally{try{ctx?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}}
+ }
+ function detect(s){
+  if(chip(s)){identified=true;reason='8155'}
+  // Adreno 640 also appears on phones. Require an in-car hint for this fallback.
+  else if(!identified&&car(s)&&/Adreno(?:\s*\(TM\))?[\s_-]*640\b/i.test(s)&&!/\b(?:SA)?8295P?\b/i.test(s)){
+   identified=true;reason='车机 GPU';
+  }
+ }
+ gpu=renderer();detect(info+' '+gpu);
+ let slow=false,scale=1;
+ const economical=()=>pref==='8155'||pref==='auto'&&(identified||slow);
+ function refresh(){
+  const low=economical();
+  document.documentElement.dataset.rendering=low?'eco':'standard';
+  if(low)document.documentElement.dataset.profile=pref==='8155'?'8155':reason||'adaptive';
+  else delete document.documentElement.dataset.profile;
+  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low}}));
+ }
+ function update(){
+  const old=economical();
+  if(!fixed)detect(info+' '+gpu+' '+(model||''));
+  refresh();
+  if(old!==economical()&&!isHall)window.dispatchEvent(new Event('resize'));
+ }
+ let model='';
+ if(!fixed&&pref==='auto'&&navigator.userAgentData?.getHighEntropyValues){
+  navigator.userAgentData.getHighEntropyValues(['model']).then(o=>{model=o.model;update()}).catch(()=>{});
+ }
+ function pair(auto=false){
+  if(parentLink){parentLink.settings?.(window);return true}
+  if(location.protocol==='file:')return false;
+  const origin=/^https?:$/.test(location.protocol)&&(
+    location.hostname==='never5and.github.io'||location.protocol==='http:'||
+    location.hostname==='localhost'||location.hostname==='127.0.0.1')?location.origin:'https://never5and.github.io';
+  const url=new URL('/ten-views-play/games/',origin);
+  url.searchParams.set('dual','1');
+  url.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
+  if(valid(q.get('perf')))url.searchParams.set('perf',pref);
+  if(auto===true)location.replace(url.href);else location.assign(url.href);
+  return true;
+ }
+ function adapt(){
+  if(pref!=='auto'||economical())return;
+  slow=true;reason='adaptive';refresh();
+  if(!isHall)window.dispatchEvent(new Event('resize'));
+ }
+ let count=0,last=0,sum=0,misses=0,windows=0;
+ function sample(now){
+  const dt=now-last;last=now;
+  if(document.hidden||dt>250||dt<5||pref==='full')return;
+  count++;sum+=dt;if(dt>42)misses++;
+  if(sum<2200||count<16)return;
+  const struggling=sum/count>42&&misses/count>.35;
+  if(struggling)windows++;else windows=0;
+  if(!economical()&&windows>=2&&pref==='auto'){
+   adapt();windows=0;
+  }else if(economical()&&windows>=2&&scale>.76){
+   scale=Math.max(.76,scale-.12);windows=0;
+   window.dispatchEvent(new Event('resize'));
+  }
+  count=0;misses=0;sum=0;
+ }
+ const device=window.N5Display={
+   key,pair,sample,adapt,get embedded(){return !!parentLink},
+   pad:yes=>parentLink?.pad?.(window,yes),
+   fullscreen:()=>parentLink?.fullscreen?.(window),
+   get low(){return economical()},get scale(){return scale},get pref(){return pref},
+   get reason(){return pref==='8155'?'手动':pref==='full'?'':reason},
+   get fps(){return economical()?30:60},
+   density(ratio=window.devicePixelRatio||1,canvas=false){
+    if(!economical())return ratio;
+    const limit=canvas?1152000:835000;
+    return Math.min(ratio,1,Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)))*scale;
+   },
+   set(value){
+    if(fixed||!valid(value))return;
+    pref=value;slow=false;scale=1;windows=0;count=0;sum=0;misses=0;
+    if(pref==='auto'&&!gpu)gpu=renderer();
+    try{localStorage.setItem(name,pref)}catch{}
+    update();
+   }
+ };
+ refresh();
+ if(isHall)return;
+ if(!parentLink&&(q.get('pair')==='1'||q.get('dual')==='1'||location.hash==='#dual'||
+   (key==='duet'||key==='steady')&&q.get('mode')==='pair'&&q.get('join')!=='clock')&&pair(true))return;
+ if(parentLink&&parentLink.init?.(window,key,device))return;
+ // Cap drawing only. Animation timestamps, physics and audio are in real time.
+ if(['duet','steady','music'].includes(key))return;
+ const frame=requestAnimationFrame.bind(window),pending=new Map();
+ let slot=0,scheduled=false,at=-Infinity;
+ function next(now){
+   if(!pending.size){scheduled=false;return}
+   const step=economical()?1000/30:0;
+   if(now-at+.75<step){frame(next);return}
+   at=step&&now-at<step*1.65?at+step:now;
+   scheduled=false;sample(now);
+   for(const [i,fn] of Array.from(pending)){
+     if(!pending.delete(i))continue;
+     try{fn(now)}catch(err){setTimeout(()=>{throw err},0)}
+   }
+ }
+ if(parentLink||android||economical()||navigator.maxTouchPoints>0){
+  window.requestAnimationFrame=fn=>{const i=++slot;pending.set(i,fn);if(!scheduled){scheduled=true;frame(next)}return i};
+  window.cancelAnimationFrame=i=>pending.delete(i);
+ }
+})('wind');
+</script>
+
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#112749">
 <meta name="mobile-web-app-capable" content="yes">

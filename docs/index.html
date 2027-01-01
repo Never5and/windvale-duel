@@ -2,6 +2,144 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>
+/* Shared by the shelf and the standalone builds. Keep the original device
+   pixel ratio for CSS/input. Only the games' render targets use .density(). */
+(function(key){
+ 'use strict';
+ if(window.N5Display)return;
+ const q=new URLSearchParams(location.search),name='never5and-performance.v1';
+ const isHall=key==='shelf',dual=window!==parent&&q.get('hall')==='2';
+ const valid=x=>['auto','8155','full'].includes(x);
+ let pref='auto',parentLink=null;
+ try{if(dual&&parent.location.origin===location.origin)parentLink=parent.Never5andLounge}catch{}
+ try{const v=localStorage.getItem(name);if(valid(v))pref=v}catch{}
+ if(valid(q.get('perf')))pref=q.get('perf');
+ let fixed=!!parentLink,reason='',identified=false;
+ const info=[navigator.userAgent,navigator.platform,navigator.userAgentData?.platform].filter(Boolean).join(' ');
+ const android=/Android|Li[ _-]?Auto|Li[ _-]?Xiang|\bIVI\b|Automotive|理想|Qualcomm|Adreno|QCOM/i.test(info);
+ const chip=s=>/(?:^|[^a-z0-9.])(?:SA|SM|QCOM|Snapdragon|Qualcomm)?[ _/-]?8155P?(?![a-z0-9.])/i.test(s);
+ const car=s=>/\bLi[ _-]?(?:Auto|Xiang)|理想|\bL9\b|Automotive|HeadUnit|\bIVI\b|carbrowser|车机|LiOS|LiCar/i.test(s);
+ let gpu='';
+ function renderer(){
+  if(!android||dual||chip(info)||pref!=='auto')return '';
+  let ctx;
+  try{
+   const c=document.createElement('canvas');c.width=c.height=2;
+   ctx=c.getContext('webgl',{alpha:false,antialias:false,depth:false});
+   const ext=ctx&&ctx.getExtension('WEBGL_debug_renderer_info');
+   return ext?String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)):'';
+  }catch{return ''}
+  finally{try{ctx?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}}
+ }
+ function detect(s){
+  if(chip(s)){identified=true;reason='8155'}
+  // Adreno 640 also appears on phones. Require an in-car hint for this fallback.
+  else if(!identified&&car(s)&&/Adreno(?:\s*\(TM\))?[\s_-]*640\b/i.test(s)&&!/\b(?:SA)?8295P?\b/i.test(s)){
+   identified=true;reason='车机 GPU';
+  }
+ }
+ gpu=renderer();detect(info+' '+gpu);
+ let slow=false,scale=1;
+ const economical=()=>pref==='8155'||pref==='auto'&&(identified||slow);
+ function refresh(){
+  const low=economical();
+  document.documentElement.dataset.rendering=low?'eco':'standard';
+  if(low)document.documentElement.dataset.profile=pref==='8155'?'8155':reason||'adaptive';
+  else delete document.documentElement.dataset.profile;
+  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low}}));
+ }
+ function update(){
+  const old=economical();
+  if(!fixed)detect(info+' '+gpu+' '+(model||''));
+  refresh();
+  if(old!==economical()&&!isHall)window.dispatchEvent(new Event('resize'));
+ }
+ let model='';
+ if(!fixed&&pref==='auto'&&navigator.userAgentData?.getHighEntropyValues){
+  navigator.userAgentData.getHighEntropyValues(['model']).then(o=>{model=o.model;update()}).catch(()=>{});
+ }
+ function pair(auto=false){
+  if(parentLink){parentLink.settings?.(window);return true}
+  if(location.protocol==='file:')return false;
+  const origin=/^https?:$/.test(location.protocol)&&(
+    location.hostname==='never5and.github.io'||location.protocol==='http:'||
+    location.hostname==='localhost'||location.hostname==='127.0.0.1')?location.origin:'https://never5and.github.io';
+  const url=new URL('/ten-views-play/games/',origin);
+  url.searchParams.set('dual','1');
+  url.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
+  if(valid(q.get('perf')))url.searchParams.set('perf',pref);
+  if(auto===true)location.replace(url.href);else location.assign(url.href);
+  return true;
+ }
+ function adapt(){
+  if(pref!=='auto'||economical())return;
+  slow=true;reason='adaptive';refresh();
+  if(!isHall)window.dispatchEvent(new Event('resize'));
+ }
+ let count=0,last=0,sum=0,misses=0,windows=0;
+ function sample(now){
+  const dt=now-last;last=now;
+  if(document.hidden||dt>250||dt<5||pref==='full')return;
+  count++;sum+=dt;if(dt>42)misses++;
+  if(sum<2200||count<16)return;
+  const struggling=sum/count>42&&misses/count>.35;
+  if(struggling)windows++;else windows=0;
+  if(!economical()&&windows>=2&&pref==='auto'){
+   adapt();windows=0;
+  }else if(economical()&&windows>=2&&scale>.76){
+   scale=Math.max(.76,scale-.12);windows=0;
+   window.dispatchEvent(new Event('resize'));
+  }
+  count=0;misses=0;sum=0;
+ }
+ const device=window.N5Display={
+   key,pair,sample,adapt,get embedded(){return !!parentLink},
+   pad:yes=>parentLink?.pad?.(window,yes),
+   fullscreen:()=>parentLink?.fullscreen?.(window),
+   get low(){return economical()},get scale(){return scale},get pref(){return pref},
+   get reason(){return pref==='8155'?'手动':pref==='full'?'':reason},
+   get fps(){return economical()?30:60},
+   density(ratio=window.devicePixelRatio||1,canvas=false){
+    if(!economical())return ratio;
+    const limit=canvas?1152000:835000;
+    return Math.min(ratio,1,Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)))*scale;
+   },
+   set(value){
+    if(fixed||!valid(value))return;
+    pref=value;slow=false;scale=1;windows=0;count=0;sum=0;misses=0;
+    if(pref==='auto'&&!gpu)gpu=renderer();
+    try{localStorage.setItem(name,pref)}catch{}
+    update();
+   }
+ };
+ refresh();
+ if(isHall)return;
+ if(!parentLink&&(q.get('pair')==='1'||q.get('dual')==='1'||location.hash==='#dual'||
+   (key==='duet'||key==='steady')&&q.get('mode')==='pair'&&q.get('join')!=='clock')&&pair(true))return;
+ if(parentLink&&parentLink.init?.(window,key,device))return;
+ // Cap drawing only. Animation timestamps, physics and audio are in real time.
+ if(['duet','steady','music'].includes(key))return;
+ const frame=requestAnimationFrame.bind(window),pending=new Map();
+ let slot=0,scheduled=false,at=-Infinity;
+ function next(now){
+   if(!pending.size){scheduled=false;return}
+   const step=economical()?1000/30:0;
+   if(now-at+.75<step){frame(next);return}
+   at=step&&now-at<step*1.65?at+step:now;
+   scheduled=false;sample(now);
+   for(const [i,fn] of Array.from(pending)){
+     if(!pending.delete(i))continue;
+     try{fn(now)}catch(err){setTimeout(()=>{throw err},0)}
+   }
+ }
+ if(parentLink||android||economical()||navigator.maxTouchPoints>0){
+  window.requestAnimationFrame=fn=>{const i=++slot;pending.set(i,fn);if(!scheduled){scheduled=true;frame(next)}return i};
+  window.cancelAnimationFrame=i=>pending.delete(i);
+ }
+})('wind');
+</script>
+
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#112749">
 <meta name="mobile-web-app-capable" content="yes">
@@ -961,6 +1099,8 @@ function terminate(msg='已断开',bad=false){
  }
 }
 function open(kind,keep=false){
+ if(kind==='pair'&&window.N5Display?.pair())return;
+ if(kind==='pair'&&socket?.lobby){socket.menu();return}
  if(!root||!ready())return;
  if(kind==='pair'&&(!room()||!playing&&!app.home()))return;
  if(!modal){
@@ -1032,6 +1172,12 @@ function renderDock(){
  if(key===renderKey)return;renderKey=key;
  el('credit').hidden=!extraMark||!atHome||!!modal;
  dock.hidden=!!modal||!visible||app.noDock;
+ if(window.N5Display?.embedded){
+   if(extraMark&&app.mark&&atHome)app.mark(el('credit'),innerWidth,innerHeight);
+   window.N5Display.pad(!dock.hidden&&!!app.guide);
+   dock.hidden=true;
+   return;
+ }
  if(dock.hidden)return;
  const pair=!!room()&&(atHome||playing);
  el('dual').hidden=!pair;dock.classList.toggle('solo',!pair);
@@ -1170,6 +1316,8 @@ const cab=window.CarArcade={
  get names(){return PAD_NAMES[currentStyle()]},
  get label(){return primary?.label||''},
  get version(){return 1},
+ get menuReady(){return ready()&&(!app.home||app.home())},
+ unlock(){app?.unlock?.()},
  pads(){return modal||blocked||losingFocus||document.hidden?[]:activePads},
  openPair:()=>open('pair'),openHelp:()=>open('help'),disconnect:()=>terminate(),
  nav:navDOM,nearest,pointer,aim:aimCursor,hideAim:slot=>aimCursor(slot,null),toast,
@@ -1696,13 +1844,13 @@ const url={},img={},reduced=window.matchMedia&&matchMedia('(prefers-reduced-moti
 const BLUE='#309cff',RED='#ff524b',ACCENT=['#62daff','#ff9d7e'],TEAM=[BLUE,RED],TITLE=['蓝方','红方'],CAPTAINS=V.LEADERS;
 const room=document.documentElement.dataset.room||'',LAN=!!room;
 const prefs={silent:false,sound:true,music:true,frames:!reduced,layout:'auto',density:'auto',guide:true};
-const read=(name,d)=>{try{const x=localStorage.getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
-function save(name,val){try{localStorage.setItem(storage+name,JSON.stringify(val))}catch(e){}}
+const read=(name,d)=>{try{const x=(window.N5Display?.store||localStorage).getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
+function save(name,val){try{(window.N5Display?.store||localStorage).setItem(storage+name,JSON.stringify(val))}catch(e){}}
 Object.assign(prefs,read('prefs',{}));
 let decks=[0,1].map(s=>{let d=read('deck'+s,null);return V.validDeck(d)?d:PRESETS[0][1].slice()});
 let caps=[0,1].map(s=>{const n=read('captain'+s,s);return Number.isInteger(n)&&CAPTAINS[n]?n:s});
 function chief(s){return V.leader(game?.p[s]?.cap??caps[s])}
-let mode='local',phase='menu',seat=-1,match=0,matchWins=[0,0],ready=[false,false],difficult=1,loaded=false;
+let mode=window.N5Display.embedded?'ai':'local',phase='menu',seat=-1,match=0,matchWins=[0,0],ready=[false,false],difficult=1,loaded=false;
 let roomInfo={online:[false,false],ready:[false,false],visible:[true,true],resume:[false,false]},network='off',conn=null,reconnect=null,connectingSince=0;
 let game=null,showGame=null,before=null,received=0,roomState='menu',pauseReason='',overlay='',overlaySide=0;
 let vw=1,vh=1,viewW=1,viewH=1,x0=0,bw=1,bh=1,pw=1,px=1,py=1,unitScale=1,ratio=1,pixel=1,wide=false;
@@ -1858,8 +2006,8 @@ function resize(){
  const panorama=$('.landscape');
  panorama.style.width=viewW+'px';panorama.style.height=bh+'px';panorama.style.left=-x0+'px';
  terrain.style.width=viewW+'px';terrain.style.height=bh+'px';terrain.style.left=-x0+'px';
- const maxpx=prefs.density==='low'?1750000:prefs.density==='high'?8300000:4300000;
- pixel=Math.max(.56,Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(maxpx/(bw*bh))));
+ const maxpx=window.N5Display.low?1120000:prefs.density==='low'?1750000:prefs.density==='high'?8300000:4300000;
+ pixel=Math.max(.56,Math.min(window.N5Display.density(undefined,true)||1,2.5,Math.sqrt(maxpx/(bw*bh))));
  canvas.width=Math.round(bw*pixel);canvas.height=Math.round(bh*pixel);
  ctx.setTransform(canvas.width/bw,0,0,canvas.height/bh,0,0);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium';
@@ -3068,7 +3216,7 @@ function openWind(ch){
      configs[who]={deck:m.deck.slice(),cap:m.cap};
      ready[who]=!!m.ready;
      if(!seat&&ready.every(Boolean)&&roomInfo.visible.every(Boolean)){
-       const seed=(Math.random()*4294967296)>>>0;
+       const seed=((window.N5Display?.roll?.()??Math.random())*4294967296)>>>0;
        ch.send(['new',match,configs,seed]);fresh(configs,seed)
      }else if(phase==='menu')menu();else renderCurtain();
      return
@@ -3207,7 +3355,7 @@ function launch(){
  if(seat>=0||decksOpen.some(Boolean)||overlay)return;
  clearInput();show(lobby,false);show(arena,true);show(curtain,false);
  phase='fight';ready=[false,false];match++;
- game=V.fresh(decks[0],decks[1],{caps,seed:(Math.random()*0xffffffff)>>>0});
+ game=V.fresh(decks[0],decks[1],{caps,seed:((window.N5Display?.roll?.()??Math.random())*0xffffffff)>>>0});
  before=null;lastTick=performance.now();carry=0;lastEvent=0;lastCD=4;
  resize();makeHUD();updateHUD(lastTick);render(game,lastTick);sound.update();
 }

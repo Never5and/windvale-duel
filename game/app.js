@@ -13,7 +13,7 @@ function launch(){
  if(seat>=0||decksOpen.some(Boolean)||overlay)return;
  clearInput();show(lobby,false);show(arena,true);show(curtain,false);
  phase='fight';ready=[false,false];match++;
- game=V.fresh(decks[0],decks[1],{caps,seed:(Math.random()*0xffffffff)>>>0});
+ game=V.fresh(decks[0],decks[1],{caps,seed:((window.N5Display?.roll?.()??Math.random())*0xffffffff)>>>0});
  before=null;lastTick=performance.now();carry=0;lastEvent=0;lastCD=4;
  resize();makeHUD();updateHUD(lastTick);render(game,lastTick);sound.update();
 }

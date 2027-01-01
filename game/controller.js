@@ -556,6 +556,8 @@ function terminate(msg='已断开',bad=false){
  }
 }
 function open(kind,keep=false){
+ if(kind==='pair'&&window.N5Display?.pair())return;
+ if(kind==='pair'&&socket?.lobby){socket.menu();return}
  if(!root||!ready())return;
  if(kind==='pair'&&(!room()||!playing&&!app.home()))return;
  if(!modal){
@@ -627,6 +629,12 @@ function renderDock(){
  if(key===renderKey)return;renderKey=key;
  el('credit').hidden=!extraMark||!atHome||!!modal;
  dock.hidden=!!modal||!visible||app.noDock;
+ if(window.N5Display?.embedded){
+   if(extraMark&&app.mark&&atHome)app.mark(el('credit'),innerWidth,innerHeight);
+   window.N5Display.pad(!dock.hidden&&!!app.guide);
+   dock.hidden=true;
+   return;
+ }
  if(dock.hidden)return;
  const pair=!!room()&&(atHome||playing);
  el('dual').hidden=!pair;dock.classList.toggle('solo',!pair);
@@ -765,6 +773,8 @@ const cab=window.CarArcade={
  get names(){return PAD_NAMES[currentStyle()]},
  get label(){return primary?.label||''},
  get version(){return 1},
+ get menuReady(){return ready()&&(!app.home||app.home())},
+ unlock(){app?.unlock?.()},
  pads(){return modal||blocked||losingFocus||document.hidden?[]:activePads},
  openPair:()=>open('pair'),openHelp:()=>open('help'),disconnect:()=>terminate(),
  nav:navDOM,nearest,pointer,aim:aimCursor,hideAim:slot=>aimCursor(slot,null),toast,

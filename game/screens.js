@@ -42,7 +42,7 @@ function openWind(ch){
      configs[who]={deck:m.deck.slice(),cap:m.cap};
      ready[who]=!!m.ready;
      if(!seat&&ready.every(Boolean)&&roomInfo.visible.every(Boolean)){
-       const seed=(Math.random()*4294967296)>>>0;
+       const seed=((window.N5Display?.roll?.()??Math.random())*4294967296)>>>0;
        ch.send(['new',match,configs,seed]);fresh(configs,seed)
      }else if(phase==='menu')menu();else renderCurtain();
      return

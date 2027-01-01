@@ -23,8 +23,8 @@ function resize(){
  const panorama=$('.landscape');
  panorama.style.width=viewW+'px';panorama.style.height=bh+'px';panorama.style.left=-x0+'px';
  terrain.style.width=viewW+'px';terrain.style.height=bh+'px';terrain.style.left=-x0+'px';
- const maxpx=prefs.density==='low'?1750000:prefs.density==='high'?8300000:4300000;
- pixel=Math.max(.56,Math.min(window.devicePixelRatio||1,2.5,Math.sqrt(maxpx/(bw*bh))));
+ const maxpx=window.N5Display.low?1120000:prefs.density==='low'?1750000:prefs.density==='high'?8300000:4300000;
+ pixel=Math.max(.56,Math.min(window.N5Display.density(undefined,true)||1,2.5,Math.sqrt(maxpx/(bw*bh))));
  canvas.width=Math.round(bw*pixel);canvas.height=Math.round(bh*pixel);
  ctx.setTransform(canvas.width/bw,0,0,canvas.height/bh,0,0);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium';

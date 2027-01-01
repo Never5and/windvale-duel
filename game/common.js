@@ -7,13 +7,13 @@ const url={},img={},reduced=window.matchMedia&&matchMedia('(prefers-reduced-moti
 const BLUE='#309cff',RED='#ff524b',ACCENT=['#62daff','#ff9d7e'],TEAM=[BLUE,RED],TITLE=['蓝方','红方'],CAPTAINS=V.LEADERS;
 const room=document.documentElement.dataset.room||'',LAN=!!room;
 const prefs={silent:false,sound:true,music:true,frames:!reduced,layout:'auto',density:'auto',guide:true};
-const read=(name,d)=>{try{const x=localStorage.getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
-function save(name,val){try{localStorage.setItem(storage+name,JSON.stringify(val))}catch(e){}}
+const read=(name,d)=>{try{const x=(window.N5Display?.store||localStorage).getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
+function save(name,val){try{(window.N5Display?.store||localStorage).setItem(storage+name,JSON.stringify(val))}catch(e){}}
 Object.assign(prefs,read('prefs',{}));
 let decks=[0,1].map(s=>{let d=read('deck'+s,null);return V.validDeck(d)?d:PRESETS[0][1].slice()});
 let caps=[0,1].map(s=>{const n=read('captain'+s,s);return Number.isInteger(n)&&CAPTAINS[n]?n:s});
 function chief(s){return V.leader(game?.p[s]?.cap??caps[s])}
-let mode='local',phase='menu',seat=-1,match=0,matchWins=[0,0],ready=[false,false],difficult=1,loaded=false;
+let mode=window.N5Display.embedded?'ai':'local',phase='menu',seat=-1,match=0,matchWins=[0,0],ready=[false,false],difficult=1,loaded=false;
 let roomInfo={online:[false,false],ready:[false,false],visible:[true,true],resume:[false,false]},network='off',conn=null,reconnect=null,connectingSince=0;
 let game=null,showGame=null,before=null,received=0,roomState='menu',pauseReason='',overlay='',overlaySide=0;
 let vw=1,vh=1,viewW=1,viewH=1,x0=0,bw=1,bh=1,pw=1,px=1,py=1,unitScale=1,ratio=1,pixel=1,wide=false;
