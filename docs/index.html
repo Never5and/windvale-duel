@@ -57,7 +57,10 @@
   const here=/^https?:$/.test(location.protocol)&&(
    location.hostname==='never5and.github.io'||location.protocol==='http:'||
    location.hostname==='localhost'||location.hostname==='127.0.0.1');
-  return new URL('/ten-views-play/games/',here?location.origin:'https://never5and.github.io');
+  const mirror=location.origin==='https://a59a07b6183bd1a9b.app.workbuddy.host';
+  const url=new URL('/ten-views-play/games/',here||mirror?location.origin:'https://never5and.github.io');
+  if(mirror)url.searchParams.set('sharecode',q.get('sharecode')||'SQBIPW2JK6');
+  return url;
  }
  function twin(key,id,right,perf){
   const u=hub();
