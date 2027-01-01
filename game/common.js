@@ -10,6 +10,7 @@ const prefs={silent:false,sound:true,music:true,frames:!reduced,layout:'auto',de
 const read=(name,d)=>{try{const x=(window.N5Display?.store||localStorage).getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
 function save(name,val){try{(window.N5Display?.store||localStorage).setItem(storage+name,JSON.stringify(val))}catch(e){}}
 Object.assign(prefs,read('prefs',{}));
+if(window.N5Display.best){prefs.density='high';prefs.frames=true}
 let decks=[0,1].map(s=>{let d=read('deck'+s,null);return V.validDeck(d)?d:PRESETS[0][1].slice()});
 let caps=[0,1].map(s=>{const n=read('captain'+s,s);return Number.isInteger(n)&&CAPTAINS[n]?n:s});
 function chief(s){return V.leader(game?.p[s]?.cap??caps[s])}

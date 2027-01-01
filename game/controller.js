@@ -653,7 +653,12 @@ function renderDock(){
    if(dock.offsetWidth>roomWidth)title.hidden=true;
  }
  if(extraMark&&app.mark)app.mark(el('credit'),w,h);
- dock.style.setProperty('--x',limit(w*x/100,dock.offsetWidth*.5+6,w-dock.offsetWidth*.5-6)+'px');
+ const padX=dock.offsetWidth*.5+6;
+ let dockX=limit(w*x/100,padX,w-padX);
+ if(w/h>=2.42&&w>=900&&Math.abs(dockX-w/2)<padX+12){
+  dockX=w/2+(dockX<w/2?-1:1)*(padX+13);
+ }
+ dock.style.setProperty('--x',dockX+'px');
  dock.style.setProperty('--y',limit(h*y/100,dock.offsetHeight*.5+4,h-dock.offsetHeight*.5-4)+'px')
 }
 

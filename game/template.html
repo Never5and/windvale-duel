@@ -3,26 +3,101 @@
 <head>
 <meta charset="utf-8">
 <script>
+/* The same allow-list drives launchers, the lobby and the games. */
+(function(){
+ 'use strict';
+ if(window.N5Cars)return;
+ const records=[["L9",2022,"2022-06-21",8155],["L9",2023,"2023-08-03",8155],["L9",2024,"2024-03-01",8295],["L9",2025,"2025-05-08",8295],["L9",2026,"2026-05-15",8797],["L8",2022,"2022-09-30",8155],["L8",2023,"2023-02-08",8155],["L8",2024,"2024-03-01",8295],["L8",2025,"2025-05-08",8295],["L8",2026,"2026-06-23",8797],["L7",2023,"2023-02-08",8155],["L7",2024,"2024-03-01",8295],["L7",2025,"2025-05-08",8295],["L6",2024,"2024-04-18",8295],["L6",2025,"2025-04-23",8295],["L6",2026,"2026-07-16",8797],["i9",2026,"2026-09-16",8797],["i8",2025,"2025-07-29",8295],["i8",2026,"2026-08-06",8295],["i6",2025,"2025-09-26",8295],["i6",2026,"2026-10-28",8797],["MEGA",2024,"2024-03-01",8295],["MEGA",2025,"2025-04-23",8295],["MEGA",2026,"2026-09-02",8797]];
+ const name='never5and-vehicle.v1',tab=name+'.tab',db=new Map(),rows=[];
+ function add(id,family,year,date,chip){
+  const best=id==='phone'||id==='pc';
+  const screen=chip===8797?'wide':chip?'twin':best?'single':'auto';
+  const item=Object.freeze({id,family,year,date,chip,screen,best,
+    title:family?family+' · '+year+' 款':id==='phone'?'手机':id==='pc'?'PC':'自动适配',
+    layout:screen==='wide'?'大连屏':screen==='twin'?'双联屏':best?'最佳画质':'自动适配'});
+  db.set(id,item);
+  return item;
+ }
+ for(const r of records){
+  const id=r[0].toLowerCase()+'-'+r[1];
+  rows.push(add(id,...r));
+ }
+ const other=add('auto','',0,'',0);
+ add('phone','',0,'',0);
+ add('pc','',0,'',0);
+ const get=id=>db.get(id);
+ function read(session=false){
+  try{return get(session?sessionStorage.getItem(tab):localStorage.getItem(name))}catch{}
+ }
+ function remember(id,once=false){
+  const record=get(id);if(!record)return;
+  try{sessionStorage.setItem(tab,id)}catch{}
+  if(!once)try{localStorage.setItem(name,id)}catch{}
+  return record;
+ }
+ function page(url,id){
+  const u=new URL(url,location.href);
+  u.pathname=u.pathname.replace(/(?:index\.html|(\d\d)\.html)?$/,(_,n)=>(n?n+'.':'')+'run.html');
+  if(get(id))u.searchParams.set('vehicle',id);
+  u.searchParams.delete('choose');
+  return u;
+ }
+ function canonical(url){
+  const u=new URL(url,location.href);
+  u.pathname=u.pathname.replace(/\/(?:(\d\d)\.)?run\.html$/,(_,n)=>'/'+(n?n+'.html':u.protocol==='file:'?'index.html':''));
+  return u;
+ }
+ const current=new URL(location.href),q=current.searchParams,requested=get(q.get('vehicle'));
+ const selected=requested||read(true)||read();
+ function hub(){
+  const here=/^https?:$/.test(location.protocol)&&(
+   location.hostname==='never5and.github.io'||location.protocol==='http:'||
+   location.hostname==='localhost'||location.hostname==='127.0.0.1');
+  return new URL('/ten-views-play/games/',here?location.origin:'https://never5and.github.io');
+ }
+ function twin(key,id,right,perf){
+  const u=hub();
+  u.searchParams.set('dual','1');
+  if(key!=='shelf')u.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
+  if(get(id))u.searchParams.set('vehicle',id);
+  if(right)u.searchParams.set('seat','right');
+  if(['auto','8155','full'].includes(perf))u.searchParams.set('perf',perf);
+  return u;
+ }
+ window.N5Cars=Object.freeze({rows:Object.freeze(rows),get,other,remember,read,requested,selected,page,canonical,twin});
+})();
 /* Shared by the shelf and the standalone builds. Keep the original device
    pixel ratio for CSS/input. Only the games' render targets use .density(). */
 (function(key){
  'use strict';
  if(window.N5Display)return;
- const q=new URLSearchParams(location.search),name='never5and-performance.v1';
+ const C=window.N5Cars,q=new URLSearchParams(location.search),name='never5and-performance.v1';
  const isHall=key==='shelf',dual=window!==parent&&q.get('hall')==='2';
  const valid=x=>['auto','8155','full'].includes(x);
- let pref='auto',parentLink=null;
+ let pref='auto',parentLink=null,vehicle=C.selected||C.other;
  try{if(dual&&parent.location.origin===location.origin)parentLink=parent.Never5andLounge}catch{}
- try{const v=localStorage.getItem(name);if(valid(v))pref=v}catch{}
+ // Return to the public address before save slots and the paired frame validate its path.
+ if(/\/(?:\d\d\.)?run\.html$/.test(location.pathname)){
+  const u=C.canonical(location.href);
+  if(!parentLink&&!C.requested&&!C.read(true)&&location.protocol!=='file:'){
+    location.replace(u.href);return;
+  }
+  if(!parentLink&&C.requested&&q.get('seat')!=='right')C.remember(vehicle.id,true);
+  if(C.read(true)?.id===vehicle.id||parentLink)u.searchParams.delete('vehicle');
+  try{history.replaceState(history.state,'',u.href)}catch{}
+ }
+ const setting=()=>name+(vehicle.chip||vehicle.best?'.'+vehicle.id:'');
+ try{const v=localStorage.getItem(setting());if(valid(v)&&!vehicle.best)pref=v}catch{}
  if(valid(q.get('perf')))pref=q.get('perf');
- let fixed=!!parentLink,reason='',identified=false;
+ if(vehicle.best&&(!parentLink||pref!=='8155'))pref='full';
+ let fixed=!!parentLink,reason='',identified=false,detected=0;
  const info=[navigator.userAgent,navigator.platform,navigator.userAgentData?.platform].filter(Boolean).join(' ');
  const android=/Android|Li[ _-]?Auto|Li[ _-]?Xiang|\bIVI\b|Automotive|理想|Qualcomm|Adreno|QCOM/i.test(info);
- const chip=s=>/(?:^|[^a-z0-9.])(?:SA|SM|QCOM|Snapdragon|Qualcomm)?[ _/-]?8155P?(?![a-z0-9.])/i.test(s);
+ const chip=s=>Number(/(?:^|[^a-z0-9.])(?:SA|SM|QCOM|Snapdragon|Qualcomm)?[ _/-]?(8155|8295|8797)(?:P|Elite)?(?![a-z0-9.])/i.exec(s)?.[1])||0;
  const car=s=>/\bLi[ _-]?(?:Auto|Xiang)|理想|\bL9\b|Automotive|HeadUnit|\bIVI\b|carbrowser|车机|LiOS|LiCar/i.test(s);
  let gpu='';
  function renderer(){
-  if(!android||dual||chip(info)||pref!=='auto')return '';
+  if(vehicle.chip||vehicle.best||!android||dual||chip(info)||pref!=='auto')return '';
   let ctx;
   try{
    const c=document.createElement('canvas');c.width=c.height=2;
@@ -33,21 +108,29 @@
   finally{try{ctx?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}}
  }
  function detect(s){
-  if(chip(s)){identified=true;reason='8155'}
+  if(vehicle.best)return;
+  if(vehicle.chip||chip(s)){
+   detected=vehicle.chip||chip(s);identified=detected===8155;reason=String(detected);
+  }
   // Adreno 640 also appears on phones. Require an in-car hint for this fallback.
   else if(!identified&&car(s)&&/Adreno(?:\s*\(TM\))?[\s_-]*640\b/i.test(s)&&!/\b(?:SA)?8295P?\b/i.test(s)){
-   identified=true;reason='车机 GPU';
+   detected=8155;identified=true;reason='车机 GPU';
   }
  }
  gpu=renderer();detect(info+' '+gpu);
  let slow=false,scale=1;
  const economical=()=>pref==='8155'||pref==='auto'&&(identified||slow);
+ const tier=()=>economical()?8155:vehicle.best?0:pref==='full'?8797:detected;
+ const layout=()=>vehicle.best?'single':detected===8797?'wide':detected?'twin':'auto';
  function refresh(){
   const low=economical();
+  const data=document.documentElement.dataset;
+  data.vehicle=vehicle.id;data.screen=layout();data.chip=String(detected||'auto');
+  data.quality=low?'smooth':vehicle.best?'best':tier()===8295?'balanced':tier()===8797?'high':'auto';
   document.documentElement.dataset.rendering=low?'eco':'standard';
   if(low)document.documentElement.dataset.profile=pref==='8155'?'8155':reason||'adaptive';
   else delete document.documentElement.dataset.profile;
-  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low}}));
+  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low,vehicle:vehicle.id,chip:detected}}));
  }
  function update(){
   const old=economical();
@@ -56,19 +139,22 @@
   if(old!==economical()&&!isHall)window.dispatchEvent(new Event('resize'));
  }
  let model='';
- if(!fixed&&pref==='auto'&&navigator.userAgentData?.getHighEntropyValues){
+ if(!fixed&&!vehicle.chip&&pref==='auto'&&navigator.userAgentData?.getHighEntropyValues){
   navigator.userAgentData.getHighEntropyValues(['model']).then(o=>{model=o.model;update()}).catch(()=>{});
  }
  function pair(auto=false){
   if(parentLink){parentLink.settings?.(window);return true}
   if(location.protocol==='file:')return false;
-  const origin=/^https?:$/.test(location.protocol)&&(
-    location.hostname==='never5and.github.io'||location.protocol==='http:'||
-    location.hostname==='localhost'||location.hostname==='127.0.0.1')?location.origin:'https://never5and.github.io';
-  const url=new URL('/ten-views-play/games/',origin);
-  url.searchParams.set('dual','1');
-  url.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
-  if(valid(q.get('perf')))url.searchParams.set('perf',pref);
+  const url=C.twin(key,vehicle.id,false,pref);
+  if(layout()==='wide'){
+   if(auto===true)return false;
+   url.searchParams.set('choose','1');
+   try{
+    if(parent!==window&&parent.location.origin===location.origin&&parent.document.getElementById('view-game')?.contentWindow===window){
+     parent.location.assign(url.href);return true;
+    }
+   }catch{}
+  }
   if(auto===true)location.replace(url.href);else location.assign(url.href);
   return true;
  }
@@ -77,39 +163,69 @@
   slow=true;reason='adaptive';refresh();
   if(!isHall)window.dispatchEvent(new Event('resize'));
  }
- let count=0,last=0,sum=0,misses=0,windows=0;
+ let count=0,last=0,sum=0,misses=0,windows=0,pressure=0;
+ function reset(){
+  slow=false;scale=1;windows=0;count=0;sum=0;misses=0;pressure=0;last=0;
+ }
  function sample(now){
   const dt=now-last;last=now;
   if(document.hidden||dt>250||dt<5||pref==='full')return;
   count++;sum+=dt;if(dt>42)misses++;
   if(sum<2200||count<16)return;
   const struggling=sum/count>42&&misses/count>.35;
+  // Back off the draw buffer in small steps before reducing the frame rate.
+  if(detected&&!economical()&&sum/count>28)pressure++;else pressure=0;
   if(struggling)windows++;else windows=0;
   if(!economical()&&windows>=2&&pref==='auto'){
    adapt();windows=0;
   }else if(economical()&&windows>=2&&scale>.76){
    scale=Math.max(.76,scale-.12);windows=0;
    window.dispatchEvent(new Event('resize'));
+  }else if(pressure>=2&&scale>.76){
+   scale=Math.max(.76,scale-.12);pressure=0;
+   window.dispatchEvent(new Event('resize'));
   }
   count=0;misses=0;sum=0;
  }
  const device=window.N5Display={
    key,pair,sample,adapt,get embedded(){return !!parentLink},
+   get vehicle(){return vehicle},get chip(){return detected},get screen(){return layout()},
+   get best(){return vehicle.best&&!economical()},
+   get balanced(){return tier()===8295},get wide(){return layout()==='wide'},
+   get antialias(){return !economical()&&tier()!==8295},
+   get tier(){return tier()},
    pad:yes=>parentLink?.pad?.(window,yes),
    fullscreen:()=>parentLink?.fullscreen?.(window),
    get low(){return economical()},get scale(){return scale},get pref(){return pref},
    get reason(){return pref==='8155'?'手动':pref==='full'?'':reason},
    get fps(){return economical()?30:60},
+   pixels(canvas=false){
+    if(economical())return canvas?1152000:835000;
+    if(vehicle.best)return 16777216;
+    if(tier()===8295)return canvas?2350000:1660000;
+    if(tier()===8797&&detected)return canvas?5184000:3850000;
+    return Infinity;
+   },
    density(ratio=window.devicePixelRatio||1,canvas=false){
-    if(!economical())return ratio;
-    const limit=canvas?1152000:835000;
-    return Math.min(ratio,1,Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)))*scale;
+    const limit=this.pixels(canvas);
+    if(!Number.isFinite(limit))return ratio;
+    if(this.best)return Math.min(ratio,8192/Math.max(innerWidth,innerHeight,1),Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)));
+    const cap=economical()?1:tier()===8295?1.5:2;
+    return Math.min(ratio,cap,Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)))*scale;
+   },
+   choose(id,temporary=false){
+    if(!isHall||fixed||!C.get(id))return false;
+    vehicle=C.remember(id,temporary);
+    reset();detected=0;reason='';identified=false;pref=vehicle.best?'full':'auto';
+    if(!temporary)try{localStorage.removeItem(setting())}catch{}
+    if(!vehicle.chip&&!gpu)gpu=renderer();
+    update();return true;
    },
    set(value){
     if(fixed||!valid(value))return;
-    pref=value;slow=false;scale=1;windows=0;count=0;sum=0;misses=0;
+    pref=vehicle.best&&value==='auto'?'full':value;reset();
     if(pref==='auto'&&!gpu)gpu=renderer();
-    try{localStorage.setItem(name,pref)}catch{}
+    try{localStorage.setItem(setting(),pref)}catch{}
     update();
    }
  };
@@ -124,7 +240,7 @@
  let slot=0,scheduled=false,at=-Infinity;
  function next(now){
    if(!pending.size){scheduled=false;return}
-   const step=economical()?1000/30:0;
+   const step=economical()?1000/30:detected?1000/60:0;
    if(now-at+.75<step){frame(next);return}
    at=step&&now-at<step*1.65?at+step:now;
    scheduled=false;sample(now);
@@ -133,7 +249,7 @@
      try{fn(now)}catch(err){setTimeout(()=>{throw err},0)}
    }
  }
- if(parentLink||android||economical()||navigator.maxTouchPoints>0){
+ if(parentLink||android||detected||economical()||navigator.maxTouchPoints>0){
   window.requestAnimationFrame=fn=>{const i=++slot;pending.set(i,fn);if(!scheduled){scheduled=true;frame(next)}return i};
   window.cancelAnimationFrame=i=>pending.delete(i);
  }
