@@ -64,7 +64,7 @@
   if(key!=='shelf')u.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
   if(get(id))u.searchParams.set('vehicle',id);
   if(right)u.searchParams.set('seat','right');
-  if(['auto','8155','full'].includes(perf))u.searchParams.set('perf',perf);
+  if(['auto','8155','balanced','fine','full'].includes(perf))u.searchParams.set('perf',perf);
   return u;
  }
  window.N5Cars=Object.freeze({rows:Object.freeze(rows),get,other,remember,read,requested,selected,page,canonical,twin});
@@ -76,7 +76,7 @@
  if(window.N5Display)return;
  const C=window.N5Cars,q=new URLSearchParams(location.search),name='never5and-performance.v1';
  const isHall=key==='shelf',dual=window!==parent&&q.get('hall')==='2';
- const valid=x=>['auto','8155','full'].includes(x);
+ const valid=x=>['auto','8155','balanced','fine','full'].includes(x);
  let pref='auto',parentLink=null,vehicle=C.selected||C.other;
  try{if(dual&&parent.location.origin===location.origin)parentLink=parent.Never5andLounge}catch{}
  // Return to the public address before save slots and the paired frame validate its path.
@@ -89,10 +89,33 @@
   if(C.read(true)?.id===vehicle.id||parentLink)u.searchParams.delete('vehicle');
   try{history.replaceState(history.state,'',u.href)}catch{}
  }
- const setting=()=>name+(vehicle.chip||vehicle.best?'.'+vehicle.id:'');
- try{const v=localStorage.getItem(setting());if(valid(v)&&!vehicle.best)pref=v}catch{}
- if(valid(q.get('perf')))pref=q.get('perf');
- if(vehicle.best&&(!parentLink||pref!=='8155'))pref='full';
+ // A car is a default, never a permanent ceiling. Keep a title's manual
+ // setting separate from other games, other vehicles and game save slots.
+ const scope=k=>k==='duet'||k==='steady'?'music':k==='lite'?'dash':/^g(?:10|[1-9])$/.test(k)?'arc':k;
+ const cache=new Map();
+ const setting=k=>name+(vehicle.chip||vehicle.best?'.'+vehicle.id:'')+(k&&k!=='shelf'?'.game.'+scope(k):'');
+ function readPref(k){
+   const id=setting(k);
+   if(cache.has(id))return cache.get(id);
+   try{const v=localStorage.getItem(id);if(valid(v))return v}catch{}
+ }
+ function savePref(k,value){
+   const id=setting(k);
+   cache.set(id,value);
+   try{localStorage.setItem(id,value);device.unsaved=false}catch{device.unsaved=true}
+ }
+ const defaultPref=()=>readPref('shelf')||(vehicle.best?'full':'auto');
+ pref=readPref(key)||defaultPref();
+ // A standalone game may run on a different origin from the hall.
+ // Its saved choice wins over a suggested default from a different tab.
+ if(valid(q.get('perf'))&&(parentLink||isHall||!readPref(key)))pref=q.get('perf');
+ // An incoming URL selects this session. A later manual choice must
+ // survive a reload, even when this visit started on a deep link.
+ function removeHint(){
+   if(!q.has('perf'))return;
+   try{const u=new URL(location.href);u.searchParams.delete('perf');
+       history.replaceState(history.state,'',u.href)}catch{}
+ }
  let fixed=!!parentLink,reason='',identified=false,detected=0;
  const info=[navigator.userAgent,navigator.platform,navigator.userAgentData?.platform].filter(Boolean).join(' ');
  const android=/Android|Li[ _-]?Auto|Li[ _-]?Xiang|\bIVI\b|Automotive|理想|Qualcomm|Adreno|QCOM/i.test(info);
@@ -123,23 +146,26 @@
  gpu=renderer();detect(info+' '+gpu);
  let slow=false,scale=1;
  const economical=()=>pref==='8155'||pref==='auto'&&(identified||slow);
- const tier=()=>economical()?8155:vehicle.best?0:pref==='full'?8797:detected;
+ const full=()=>pref==='full'||pref==='fine'||pref==='auto'&&(vehicle.best||detected===8797);
+ const tier=()=>economical()?8155:pref==='balanced'?8295:vehicle.best?0:full()?8797:detected;
+ const rank=()=>economical()?0:tier()===8295?1:full()?2:1;
+ const labels=['流畅','均衡','高画质'];
  const layout=()=>vehicle.best?'single':detected===8797?'wide':detected?'twin':'auto';
  function refresh(){
   const low=economical();
   const data=document.documentElement.dataset;
+  data.picture=pref;data.grade=String(rank());
   data.vehicle=vehicle.id;data.screen=layout();data.chip=String(detected||'auto');
-  data.quality=low?'smooth':vehicle.best?'best':tier()===8295?'balanced':tier()===8797?'high':'auto';
+  data.quality=low?'smooth':tier()===8295?'balanced':vehicle.best?'best':tier()===8797?'high':'auto';
   document.documentElement.dataset.rendering=low?'eco':'standard';
   if(low)document.documentElement.dataset.profile=pref==='8155'?'8155':reason||'adaptive';
   else delete document.documentElement.dataset.profile;
-  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low,vehicle:vehicle.id,chip:detected}}));
+  window.dispatchEvent(new CustomEvent('n5profile',{detail:{low,vehicle:vehicle.id,chip:detected,pref,rank:rank()}}));
  }
  function update(){
-  const old=economical();
   if(!fixed)detect(info+' '+gpu+' '+(model||''));
   refresh();
-  if(old!==economical()&&!isHall)window.dispatchEvent(new Event('resize'));
+  if(!isHall)window.dispatchEvent(new Event('resize'));
  }
  let model='';
  if(!fixed&&!vehicle.chip&&pref==='auto'&&navigator.userAgentData?.getHighEntropyValues){
@@ -172,7 +198,7 @@
  }
  function sample(now){
   const dt=now-last;last=now;
-  if(document.hidden||dt>250||dt<5||pref==='full')return;
+  if(document.hidden||dt>250||dt<5||full()||pref==='balanced')return;
   count++;sum+=dt;if(dt>42)misses++;
   if(sum<2200||count<16)return;
   const struggling=sum/count>42&&misses/count>.35;
@@ -193,45 +219,137 @@
  const device=window.N5Display={
    key,pair,sample,adapt,get embedded(){return !!parentLink},
    get vehicle(){return vehicle},get chip(){return detected},get screen(){return layout()},
-   get best(){return vehicle.best&&!economical()},
+   get best(){return vehicle.best&&full()&&!economical()},
    get balanced(){return tier()===8295},get wide(){return layout()==='wide'},
-   get antialias(){return !economical()&&tier()!==8295},
+   get antialias(){return full()||!economical()&&tier()!==8295},
    get tier(){return tier()},
    pad:yes=>parentLink?.pad?.(window,yes),
    fullscreen:()=>parentLink?.fullscreen?.(window),
    get low(){return economical()},get scale(){return scale},get pref(){return pref},
    get reason(){return pref==='8155'?'手动':pref==='full'?'':reason},
    get fps(){return economical()?30:60},
+   document,
+   get rank(){return rank()},get high(){return rank()===2},get title(){return labels[rank()]},
+   valid,profileFor(k){return readPref(k)||pref},
+   rememberFor(k,value){if(valid(value))savePref(k,value)},
+   // Change only the physical render buffer. Hit targets, physics and the
+   // paired panorama stay in the same CSS coordinate system at all levels.
    pixels(canvas=false){
-    if(economical())return canvas?1152000:835000;
-    if(vehicle.best)return 16777216;
-    if(tier()===8295)return canvas?2350000:1660000;
-    if(tier()===8797&&detected)return canvas?5184000:3850000;
+    if(economical())return canvas?1060000:810000;
+    if(this.best)return 16777216;
+    if(tier()===8295)return canvas?2450000:1760000;
+    if(full())return canvas?9216000:8294400;
     return Infinity;
    },
    density(ratio=window.devicePixelRatio||1,canvas=false){
-    const limit=this.pixels(canvas);
+    const limit=this.pixels(canvas),w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
     if(!Number.isFinite(limit))return ratio;
-    if(this.best)return Math.min(ratio,8192/Math.max(innerWidth,innerHeight,1),Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)));
-    const cap=economical()?1:tier()===8295?1.5:2;
-    return Math.min(ratio,cap,Math.sqrt(limit/Math.max(1,innerWidth*innerHeight)))*scale;
+    // A number of head units report DPR 1. Supersample small canvases in
+    // high mode to improve fine lines there too. Leave PC/phone at native DPR.
+    const projection=parentLink?Number(frameElement?.dataset.projection)||1:1;
+    const native=ratio*projection;
+    const target=this.best?native:economical()?Math.min(.84,ratio*.84):
+      full()?Math.max(1.5,Math.min(native,3)):Math.min(native,1.35);
+    return Math.min(target,8192/Math.max(w,h),Math.sqrt(limit/(w*h)))*scale;
    },
    choose(id,temporary=false){
     if(!isHall||fixed||!C.get(id))return false;
     vehicle=C.remember(id,temporary);
-    reset();detected=0;reason='';identified=false;pref=vehicle.best?'full':'auto';
-    if(!temporary)try{localStorage.removeItem(setting())}catch{}
+    reset();detected=0;reason='';identified=false;pref=defaultPref();
     if(!vehicle.chip&&!gpu)gpu=renderer();
     update();return true;
    },
    set(value){
-    if(fixed||!valid(value))return;
-    pref=vehicle.best&&value==='auto'?'full':value;reset();
-    if(pref==='auto'&&!gpu)gpu=renderer();
-    try{localStorage.setItem(setting(),pref)}catch{}
-    update();
-   }
+    if(!valid(value))return false;
+    if(parentLink?.picture)return parentLink.picture(window,value);
+    return commit(value,true);
+   },
+   receive(value,remember=true){return commit(value,remember)},
+   openQuality(){
+    if(parentLink?.qualityMenu)return parentLink.qualityMenu(window);
+    return picker(device,value=>device.set(value));
+   },
+   picker
+
  };
+ function commit(value,remember){
+   if(!valid(value))return false;
+   if(remember){savePref(key,value);removeHint()}
+   if(pref===value&&scale===1&&!slow)return true;
+   pref=value;reset();
+   if(pref==='auto'&&!gpu)gpu=renderer();
+   update();
+   return true;
+ }
+ // This dialog belongs to the physical screen that opened settings. A linked
+ // title sends the choice to the session owner, never a click to a second UI.
+ let qualityBox;
+ function picker(view,change){
+   if(!document.body||!view)return false;
+   if(qualityBox?.isConnected)return true;
+   const host=document.createElement('n5-picture');
+   const root=host.attachShadow({mode:'open'});
+   const paired=!!view.embedded;
+   const movie=['music','duet','steady'].includes(view.key);
+   root.innerHTML='<style>'+
+    ':host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646;color-scheme:dark;font:500 16px/1.45 system-ui,"Microsoft YaHei",sans-serif}*{box-sizing:border-box}'+
+    'dialog{pointer-events:auto;position:fixed;inset:0;margin:auto;background:#142433;color:#f4f9fc;border:1px solid #b8d6f336;border-radius:24px;padding:22px 24px;max-height:calc(100% - 18px);width:min(516px,calc(100% - 24px));max-width:none;overflow:auto;overscroll-behavior:contain;box-shadow:0 14px 80px #020b1680;touch-action:pan-y}'+
+    'dialog::backdrop{background:#031123a1}header,.foot{display:flex;align-items:center;justify-content:space-between;gap:10px}h2{font-size:22px;line-height:1.28;font-weight:730;margin:0;color:#fff}'+
+    'button{appearance:none;font:inherit;background:transparent;border:none;min-width:44px;min-height:44px;cursor:pointer;touch-action:manipulation;color:inherit;border-radius:12px;padding:0}button:focus-visible{outline:3px solid #86cadf;outline-offset:2px}button:hover{background:#ffffff13}'+
+    'small,p{color:#aec5d1;font-size:14px;line-height:1.55}p{margin:13px 0 6px}header button{font-size:26px;line-height:1;color:#e0edf6;background:#ffffff0c}'+
+    '.tabs{margin-top:16px;background:#081622;display:flex;gap:5px;border-radius:16px;padding:5px}.tabs button{flex:1;font-weight:700;font-size:17px;min-height:58px}.tabs [aria-pressed=true]{background:#86efd0;color:#042c2d;box-shadow:0 2px 8px #032b255e}'+
+    '.foot{border-top:1px solid #ffffff1c;padding-top:9px;margin-top:15px}.foot button{font-weight:690;font-size:15px;color:#86efd0;flex-shrink:0;padding-inline:6px}'+
+    '@media(min-aspect-ratio:23/10) and (min-width:1000px){dialog{margin-inline:calc(25vw - min(258px,22vw)) auto;width:min(516px,44vw)}dialog.side{margin-inline:auto calc(25vw - min(258px,22vw))}}'+
+    '@media(max-height:450px),(max-width:500px){dialog{padding:12px 15px;border-radius:18px}.tabs{margin-top:10px}.tabs button{min-height:46px;font-size:16px}.foot{padding-top:4px;margin-top:8px}small,p{font-size:13px}p{margin:8px 0 2px}h2{font-size:19px}}'+
+    '</style><dialog aria-labelledby="heading"><header><div><h2 id="heading">画质设置</h2><small id="car"></small></div><button id="close" aria-label="关闭画质设置">×</button></header>'+
+    '<div class="tabs" role="group" aria-label="画质"><button data-pic="8155">流畅</button><button data-pic="balanced">均衡</button><button data-pic="full">高画质</button></div>'+
+    '<p id="desc" role="status"></p><div class="foot"><small id="status"></small><button id="auto">恢复默认</button></div></dialog>';
+   const el=s=>root.querySelector(s),dialog=el('dialog');
+   const surface=view.document||document;
+   let t=0;
+   function refreshBox(){
+     const rank=view.rank;
+     const car=view.vehicle;
+     el('#car').textContent=car.title+(paired?' · 双屏同步':'')+' · '+(view.pref==='auto'?'跟随设备':'仅此游戏');
+     root.querySelectorAll('[data-pic]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===rank)));
+     el('#desc').textContent=movie?['降低动态背景的绘制负载，保持原有播放速度。','平衡背景细节与渲染负载，保持原有播放速度。','增强背景细节，优先使用可用的高清片源。'][rank]:
+       ['降低渲染分辨率和特效，目标 30 帧。','兼顾画面细节和流畅度，目标 60 帧。','呈现完整细节，目标 60 帧。若有卡顿，可切回流畅。'][rank];
+     const c=view.surface?.()||[...surface.querySelectorAll('canvas')].filter(c=>c.clientWidth&&c.clientHeight).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+     el('#status').textContent=movie?'切换画质不改变播放进度':(c?.width&&c?.height?'渲染 '+c.width+' × '+c.height:'实时生效')+(view.unsaved?' · 仅本次有效':'');
+   }
+   function cleanup(){clearTimeout(t);host.remove();if(qualityBox===host)qualityBox=null}
+   function pick(value){change(value);refreshBox();clearTimeout(t);t=setTimeout(refreshBox,200)}
+   el('#auto').onclick=()=>pick('auto');
+   el('#close').onclick=()=>dialog.close();
+   dialog.addEventListener('close',cleanup);
+   // Canvas buttons open on pointer down/up. Ignore only the trailing
+   // click of that gesture, even if it lands on a choice or the backdrop.
+   let fresh=false;
+   const arm=()=>{fresh=true};
+   const inputs=window.PointerEvent?['pointerdown','keydown']:['touchstart','mousedown','keydown'];
+   for(const name of inputs)root.addEventListener(name,arm,true);
+   dialog.addEventListener('click',e=>{
+     if(!fresh&&e.detail>0){e.preventDefault();e.stopImmediatePropagation()}
+   },true);
+   dialog.onclick=e=>{
+     const b=e.target.closest('[data-pic]');
+     if(b)pick(b.dataset.pic);
+     if(e.target===dialog){
+       const box=dialog.getBoundingClientRect();
+       if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close();
+     }
+   };
+   for(const ev of ['keydown','keyup','pointerdown','pointermove','pointerup','click','touchstart','touchend','wheel'])root.addEventListener(ev,e=>e.stopPropagation());
+   host.dismiss=()=>{if(dialog.open)dialog.close();cleanup()};
+   qualityBox=host;
+   document.body.appendChild(host);
+   if(!paired&&view.pictureSide?.())dialog.classList.add('side');
+   refreshBox();
+   dialog.showModal();
+   el('[aria-pressed=true]').focus({preventScroll:true});
+   return true;
+ }
+
  refresh();
  if(isHall)return;
  if(!parentLink&&(q.get('pair')==='1'||q.get('dual')==='1'||location.hash==='#dual'||
@@ -252,7 +370,7 @@
      try{fn(now)}catch(err){setTimeout(()=>{throw err},0)}
    }
  }
- if(parentLink||android||detected||economical()||navigator.maxTouchPoints>0){
+ {
   window.requestAnimationFrame=fn=>{const i=++slot;pending.set(i,fn);if(!scheduled){scheduled=true;frame(next)}return i};
   window.cancelAnimationFrame=i=>pending.delete(i);
  }
@@ -1971,7 +2089,17 @@ const prefs={silent:false,sound:true,music:true,frames:!reduced,layout:'auto',de
 const read=(name,d)=>{try{const x=(window.N5Display?.store||localStorage).getItem(storage+name);return x==null?d:JSON.parse(x)}catch(e){return d}};
 function save(name,val){try{(window.N5Display?.store||localStorage).setItem(storage+name,JSON.stringify(val))}catch(e){}}
 Object.assign(prefs,read('prefs',{}));
-if(window.N5Display.best){prefs.density='high';prefs.frames=true}
+N5Display.surface=()=>canvas;
+function renderNote(){
+ const line=document.getElementById('match-resolution');
+ if(line)line.textContent='对局渲染 '+canvas.width+' × '+canvas.height+' · 目标 '+N5Display.fps+' 帧';
+}
+prefs.density=['low','auto','high'][N5Display.rank];
+if(window.N5Display.best)prefs.frames=true;
+window.addEventListener('n5profile',()=>{
+ prefs.density=['low','auto','high'][N5Display.rank];
+ if(overlay==='settings')openPanel('settings',overlaySide);
+});
 let decks=[0,1].map(s=>{let d=read('deck'+s,null);return V.validDeck(d)?d:PRESETS[0][1].slice()});
 let caps=[0,1].map(s=>{const n=read('captain'+s,s);return Number.isInteger(n)&&CAPTAINS[n]?n:s});
 function chief(s){return V.leader(game?.p[s]?.cap??caps[s])}
@@ -2135,7 +2263,8 @@ function resize(){
  pixel=window.N5Display.best&&prefs.density==='high'?window.N5Display.density():Math.max(.35,Math.min(window.N5Display.density(undefined,true)||1,2.5,Math.sqrt(maxpx/(bw*bh))));
  canvas.width=Math.round(bw*pixel);canvas.height=Math.round(bh*pixel);
  ctx.setTransform(canvas.width/bw,0,0,canvas.height/bh,0,0);
- ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=window.N5Display.best?'high':'medium';
+ renderNote();
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=N5Display.high?'high':N5Display.low?'low':'medium';
  if(loaded){
   if((wasWide!==wide||oldW!==vw)&&phase==='menu')menu();
   if(game&&(wasWide!==wide||oldW!==vw)){makeHUD();if(phase==='pause'||phase==='end')renderCurtain()}
@@ -2381,9 +2510,9 @@ function openPanel(kind,s=seat>=0?seat:0){
  let html='';
  if(kind==='settings'){
   html=panelShell('设置','set',switchRow('silent','全部静音')+switchRow('sound','对战音效')+(seat===1?'<div class="row"><span>背景音乐</span><small>由左屏播放</small></div>':switchRow('music','背景音乐'))+switchRow('frames','环境动效')+
-   setRow('density','画质',[['low','流畅'],['auto','自动'],['high','高清']])+
+   setRow('density','画质',[['low','流畅'],['auto','均衡'],['high','高画质']])+
    (seat<0&&phase==='menu'?setRow('layout','界面布局',[['auto','自动'],['normal','单屏'],['split','连屏']]):'')+
-   `<p class="hintText">${seat>=0?'双屏已联动。画质和声音仅对当前屏幕生效。':'连屏布局把计时和操作控件分放在两侧，适合有中央接缝的超宽窗口。'} 设置自动保存在本机。</p>
+   `<p class="hintText"><span id="match-resolution">对局渲染 ${canvas.width} × ${canvas.height} · 目标 ${N5Display.fps} 帧</span><br>${seat>=0?'双屏已联动。两屏画质同步，声音单独调整。':'连屏布局把计时和操作控件分放在两侧，适合有中央接缝的超宽窗口。'} 设置自动保存在本机。</p>
     <div class="barbtn">${btn('full','切换全屏','full')}${btn('close','完成','tick','gold')}</div>`);
  }else if(kind==='link'){
   html=panelShell('双屏对战','screens',
@@ -3548,6 +3677,7 @@ function action(el,hitSide){
    const k=el.dataset.key;
    if(!Object.hasOwnProperty.call(prefs,k))return;
    setPref(k,el.dataset.val===undefined?!prefs[k]:el.dataset.val);
+   if(k==='density')N5Display.set({low:'8155',auto:'balanced',high:'full'}[prefs[k]]);
    if((k==='sound'||k==='music')&&prefs[k])setPref('silent',false);
    if(k==='layout')ready=[false,false];
    if(k==='layout'||k==='density'||k==='frames'){

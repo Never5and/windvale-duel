@@ -68,7 +68,7 @@
   if(key!=='shelf')u.searchParams.set('game',key==='duet'||key==='steady'?'music':key);
   if(get(id))u.searchParams.set('vehicle',id);
   if(right)u.searchParams.set('seat','right');
-  if(['auto','8155','full'].includes(perf))u.searchParams.set('perf',perf);
+  if(['auto','8155','balanced','fine','full'].includes(perf))u.searchParams.set('perf',perf);
   return u;
  }
  window.N5Cars=Object.freeze({rows:Object.freeze(rows),get,other,remember,read,requested,selected,page,canonical,twin});
@@ -191,7 +191,6 @@ function showPanoramicGame(dst,canonical,item){
   if(manual&&!right){
    if(item.chip||item.best)p.delete('perf');
    C.remember(item.id);
-   if(item.chip)try{localStorage.removeItem('never5and-performance.v1.'+item.id)}catch{}
   }
   link=!file&&!framed&&item.screen!=='wide'&&link;
   if(!link&&!framed){
@@ -216,11 +215,7 @@ function showPanoramicGame(dst,canonical,item){
    else run();
    return;
   }
-  const lite=!framed&&key==='dash'&&(p.get('perf')==='8155'||item.chip===8155&&p.get('perf')!=='full');
-  if(lite){
-   url.pathname=url.pathname.replace(/(?:index\.html)?$/,file?'lite/index.html':'lite/');
-   p.set('from','dash');
-  }
+  if(!file)url.searchParams.set('v','quality1');
   const dst=link&&!lobby?C.twin(key,item.id,right,p.get('perf')):C.page(url,item.id);
   moving=true;
   if(item.screen==='wide'&&parent===window&&!lobby&&key!=='portal'&&!file&&!link){
